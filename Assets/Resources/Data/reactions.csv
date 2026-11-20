@@ -1,0 +1,17 @@
+# 임시 수치. 메뉴 x 성향 -> 반응 확률 (good + normal + bad = 1). KR-5에서 사용.
+menu_id,trait,good,normal,bad
+M01,adventurer,0.40,0.50,0.10
+M01,conservative,0.30,0.55,0.15
+M01,gourmet,0.20,0.50,0.30
+M02,adventurer,0.45,0.45,0.10
+M02,conservative,0.25,0.50,0.25
+M02,gourmet,0.30,0.50,0.20
+M03,adventurer,0.50,0.40,0.10
+M03,conservative,0.15,0.45,0.40
+M03,gourmet,0.40,0.45,0.15
+M04,adventurer,0.55,0.35,0.10
+M04,conservative,0.20,0.40,0.40
+M04,gourmet,0.50,0.40,0.10
+M05,adventurer,0.55,0.35,0.10
+M05,conservative,0.10,0.40,0.50
+M05,gourmet,0.55,0.35,0.10

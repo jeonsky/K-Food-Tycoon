@@ -1,0 +1,4 @@
+# 임시 수치. 도시는 손님 구성비만 다르게 가진다. (성향 합 = 1)
+id,name,tourist_ratio,unlock_buzz,adventurer,conservative,gourmet
+C01,로마,0.7,0,0.3,0.5,0.2
+C02,파리,0.5,500,0.4,0.2,0.4

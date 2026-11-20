@@ -1,0 +1,6 @@
+key,value
+start_euro,0
+customer_interval,2
+max_queue,5
+tap_cook_seconds,0.5
+auto_cook_speed,1
