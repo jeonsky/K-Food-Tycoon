@@ -4,8 +4,3 @@ customer_interval,2
 max_queue,5
 tap_cook_seconds,0.5
 auto_cook_speed,1
-buzz_good,10
-buzz_normal,2
-buzz_bad,-5
-tourist_buzz_mult,2.5
-local_revisit_chance,0.35

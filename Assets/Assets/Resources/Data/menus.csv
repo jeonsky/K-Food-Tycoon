@@ -1,7 +1,0 @@
-# 임시 메뉴/수치. 이름과 수치는 밸런싱 단계에서 교체한다.
-id,name,category,start_unlocked,price,cook_time,prereq_menu,prereq_mastery,research_cost,research_time
-M01,메뉴A,분식,TRUE,10,3,,0,0,0
-M02,메뉴B,면,FALSE,25,4,M01,10,50,10
-M03,메뉴C,찌개,FALSE,60,5,M02,15,150,20
-M04,메뉴D,구이,FALSE,150,7,M03,20,400,40
-M05,메뉴E,전,FALSE,300,8,M04,25,1000,60

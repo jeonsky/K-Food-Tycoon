@@ -16,11 +16,18 @@ namespace KFood.Core
             state.Init();
 
             var go = new GameObject("KFood");
+
             var loop = go.AddComponent<RestaurantLoop>();
             loop.Init(state);
 
+            var research = go.AddComponent<ResearchManager>();
+            research.Init(state);
+
             var ui = go.AddComponent<DebugUI>();
-            ui.Init(state, loop);
+            ui.Init(state, loop, research);
+
+            var cardPopup = go.AddComponent<MenuCardPopupUI>();
+            cardPopup.Init(state);
         }
     }
 }

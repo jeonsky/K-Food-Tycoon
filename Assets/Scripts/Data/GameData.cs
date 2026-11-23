@@ -5,9 +5,8 @@ using UnityEngine;
 
 namespace KFood.Data
 {
+    /// <summary>손님 성향 (KR-5에서 사용)</summary>
     public enum Trait { Adventurer, Conservative, Gourmet }
-    public enum CustomerType { Local, Tourist }
-    public enum ReactionGrade { Good, Normal, Bad }
 
     public class MenuData
     {
@@ -15,6 +14,7 @@ namespace KFood.Data
         public bool StartUnlocked;
         public int Price;
         public float CookTime;
+        // 해금 조건 (KR-4에서 사용): prereq_menu 의 숙련도가 prereq_mastery 이상이면 연구 가능
         public string PrereqMenu;
         public int PrereqMastery;
         public int ResearchCost;
@@ -58,6 +58,7 @@ namespace KFood.Data
         }
     }
 
+    /// <summary>CSV에서 읽은 기획 데이터 보관소. 로직은 여기 값만 읽는다.</summary>
     public static class GameData
     {
         public static readonly List<MenuData> Menus = new List<MenuData>();
@@ -129,13 +130,6 @@ namespace KFood.Data
 
             Validate();
             Debug.Log($"[Data] 메뉴 {Menus.Count}, 도시 {Cities.Count}, 반응 {Reactions.Count}개 로드");
-        }
-
-        public static ReactionData GetReaction(string menuId, Trait trait)
-        {
-            foreach (var r in Reactions)
-                if (r.MenuId == menuId && r.Trait == trait) return r;
-            return null;
         }
 
         static void Validate()
