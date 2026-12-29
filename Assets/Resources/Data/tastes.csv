@@ -1,0 +1,13 @@
+taste,name,trait,love,good,normal,bad
+spicy,매콤,Adventurer,2,0.72,0.22,0.06
+spicy,매콤,Conservative,0,0.20,0.42,0.38
+spicy,매콤,Gourmet,1,0.42,0.42,0.16
+mild,담백,Adventurer,0,0.28,0.50,0.22
+mild,담백,Conservative,2,0.72,0.23,0.05
+mild,담백,Gourmet,1,0.42,0.42,0.16
+sweet,달콤,Adventurer,1,0.50,0.38,0.12
+sweet,달콤,Conservative,1,0.50,0.38,0.12
+sweet,달콤,Gourmet,0,0.26,0.46,0.28
+savory,깊은 맛,Adventurer,1,0.42,0.42,0.16
+savory,깊은 맛,Conservative,1,0.42,0.42,0.16
+savory,깊은 맛,Gourmet,2,0.72,0.23,0.05

@@ -5,158 +5,160 @@ using UnityEngine;
 
 namespace KFood.Data
 {
-    /// <summary>손님 성향 (KR-5에서 사용)</summary>
+    /// <summary>손님 성향. 화면에서는 동물 종류로 보인다. (모험파=강아지, 보수파=고양이, 미식파=여우)</summary>
     public enum Trait { Adventurer, Conservative, Gourmet }
 
     public class MenuData
     {
-        public string Id, Name, Category;
-        public bool StartUnlocked;
-        public int Price;
-        public float CookTime;
-        // 해금 조건 (KR-4에서 사용): prereq_menu 의 숙련도가 prereq_mastery 이상이면 연구 가능
-        public string PrereqMenu;
-        public int PrereqMastery;
-        public int ResearchCost;
-        public float ResearchTime;
+        public string Id, Name, Taste, Prereq, City, Desc;
+        public int Tier, Price, PrereqLevel, ResearchCost;
+        public float CookTime, ResearchTime;
+        public bool Start;
+        public bool IsSpecial => City.Length > 0;
     }
 
     public class CityData
     {
-        public string Id, Name;
-        public float TouristRatio;
-        public int UnlockBuzz;
-        public float Adventurer, Conservative, Gourmet;
+        public string Id, Key, Name, Desc;
+        public float TouristRatio, PriceMult;
+        public float[] TraitRatio;          // Trait 순서
+        public int GoalBuzz, OpenCost;
     }
 
-    public class ReactionData
+    public class TasteRow { public int Love; public float Good, Normal, Bad; }
+
+    public class TasteData
     {
-        public string MenuId;
-        public Trait Trait;
-        public float Good, Normal, Bad;
+        public string Id, Name;
+        public readonly TasteRow[] ByTrait = new TasteRow[3];
     }
+
+    public class UpgradeData
+    {
+        public string Id, Name, Icon, Desc;
+        public int Max, BaseCost;
+        public float CostMult;
+        public long CostAt(int level) => (long)Math.Round(BaseCost * Math.Pow(CostMult, level) / 10.0) * 10;
+    }
+
+    public class RegularData { public string Id, City, Name; public Trait Trait; public int Variant; }
+
+    public class GoalData { public string Id, Text, Type, Arg, Panel; public int Count, Reward; }
+
+    public class ReviewLine { public string Grade, Taste, Text; }
 
     public class GameConfig
     {
         readonly Dictionary<string, string> values = new Dictionary<string, string>();
-
         public void Clear() => values.Clear();
         public void Set(string key, string value) => values[key] = value;
-
-        public int Int(string key, int def)
-        {
-            if (values.TryGetValue(key, out string s) &&
-                int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) return v;
-            return def;
-        }
-
-        public float Float(string key, float def)
-        {
-            if (values.TryGetValue(key, out string s) &&
-                float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) return v;
-            return def;
-        }
+        public float F(string key, float def) =>
+            values.TryGetValue(key, out string s) &&
+            float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : def;
+        public int I(string key, int def) => (int)Math.Round(F(key, def));
     }
 
-    /// <summary>CSV에서 읽은 기획 데이터 보관소. 로직은 여기 값만 읽는다.</summary>
+    /// <summary>CSV에서 읽은 기획 데이터 보관소. 밸런스 수치는 전부 여기(CSV)에서 온다.</summary>
     public static class GameData
     {
+        public const int MaxMenuLevel = 5;
+        public static readonly int[] LevelSales = { 0, 8, 22, 48, 90 };   // Lv1~5에 필요한 누적 판매량
+
         public static readonly List<MenuData> Menus = new List<MenuData>();
         public static readonly Dictionary<string, MenuData> MenuById = new Dictionary<string, MenuData>();
         public static readonly List<CityData> Cities = new List<CityData>();
-        public static readonly List<ReactionData> Reactions = new List<ReactionData>();
+        public static readonly List<TasteData> Tastes = new List<TasteData>();
+        public static readonly Dictionary<string, TasteData> TasteById = new Dictionary<string, TasteData>();
+        public static readonly List<UpgradeData> Upgrades = new List<UpgradeData>();
+        public static readonly List<RegularData> Regulars = new List<RegularData>();
+        public static readonly List<GoalData> Goals = new List<GoalData>();
+        public static readonly List<ReviewLine> Reviews = new List<ReviewLine>();
         public static readonly GameConfig Config = new GameConfig();
 
-        public static void Load()
+        public static CityData City(string id) => Cities.Find(c => c.Id == id) ?? Cities[0];
+        public static UpgradeData Upgrade(string id) => Upgrades.Find(u => u.Id == id);
+
+        /// <param name="read">테이블 이름 → 행 목록. 비우면 Resources/Data에서 읽는다. (에디터 밖 시뮬레이션용)</param>
+        public static void Load(Func<string, List<CsvRow>> read = null)
         {
-            Menus.Clear(); MenuById.Clear(); Cities.Clear(); Reactions.Clear(); Config.Clear();
+            read ??= name => CsvTable.Load("Data/" + name);
+            Menus.Clear(); MenuById.Clear(); Cities.Clear(); Tastes.Clear(); TasteById.Clear();
+            Upgrades.Clear(); Regulars.Clear(); Goals.Clear(); Reviews.Clear(); Config.Clear();
 
-            foreach (var r in CsvTable.Load("Data/settings"))
-                Config.Set(r.Str("key"), r.Str("value"));
+            foreach (var r in read("settings")) Config.Set(r.Str("key"), r.Str("value"));
 
-            foreach (var r in CsvTable.Load("Data/menus"))
+            foreach (var r in read("menus"))
             {
-                string id = r.Str("id");
-                if (id.Length == 0) continue;
                 var m = new MenuData
                 {
-                    Id = id,
-                    Name = r.Str("name"),
-                    Category = r.Str("category"),
-                    StartUnlocked = r.Bool("start_unlocked"),
-                    Price = r.Int("price"),
-                    CookTime = r.Float("cook_time", 1f),
-                    PrereqMenu = r.Str("prereq_menu"),
-                    PrereqMastery = r.Int("prereq_mastery"),
-                    ResearchCost = r.Int("research_cost"),
-                    ResearchTime = r.Float("research_time"),
+                    Id = r.Str("id"), Name = r.Str("name"), Taste = r.Str("taste"), Tier = r.Int("tier"),
+                    Price = r.Int("price"), CookTime = r.Float("cook_time", 3f), Prereq = r.Str("prereq"),
+                    PrereqLevel = r.Int("prereq_level"), ResearchCost = r.Int("research_cost"),
+                    ResearchTime = r.Float("research_time"), City = r.Str("city"), Start = r.Bool("start"), Desc = r.Str("desc")
                 };
                 Menus.Add(m);
                 MenuById[m.Id] = m;
             }
 
-            foreach (var r in CsvTable.Load("Data/cities"))
-            {
-                string id = r.Str("id");
-                if (id.Length == 0) continue;
+            foreach (var r in read("cities"))
                 Cities.Add(new CityData
                 {
-                    Id = id,
-                    Name = r.Str("name"),
-                    TouristRatio = r.Float("tourist_ratio"),
-                    UnlockBuzz = r.Int("unlock_buzz"),
-                    Adventurer = r.Float("adventurer"),
-                    Conservative = r.Float("conservative"),
-                    Gourmet = r.Float("gourmet"),
+                    Id = r.Str("id"), Key = r.Str("key"), Name = r.Str("name"), Desc = r.Str("desc"),
+                    TouristRatio = r.Float("tourist_ratio"), PriceMult = r.Float("price_mult", 1f),
+                    TraitRatio = new[] { r.Float("adventurer"), r.Float("conservative"), r.Float("gourmet") },
+                    GoalBuzz = r.Int("goal_buzz"), OpenCost = r.Int("open_cost")
                 });
+
+            foreach (var r in read("tastes"))
+            {
+                string id = r.Str("taste");
+                if (!TasteById.TryGetValue(id, out var t))
+                {
+                    t = new TasteData { Id = id, Name = r.Str("name") };
+                    Tastes.Add(t);
+                    TasteById[id] = t;
+                }
+                t.ByTrait[(int)ParseTrait(r.Str("trait"))] = new TasteRow
+                { Love = r.Int("love"), Good = r.Float("good"), Normal = r.Float("normal"), Bad = r.Float("bad") };
             }
 
-            foreach (var r in CsvTable.Load("Data/reactions"))
-            {
-                if (!Enum.TryParse(r.Str("trait"), true, out Trait trait))
+            foreach (var r in read("upgrades"))
+                Upgrades.Add(new UpgradeData
                 {
-                    Debug.LogWarning($"[Data] reactions {r.Line}행: 알 수 없는 trait '{r.Str("trait")}'");
-                    continue;
-                }
-                Reactions.Add(new ReactionData
-                {
-                    MenuId = r.Str("menu_id"),
-                    Trait = trait,
-                    Good = r.Float("good"),
-                    Normal = r.Float("normal"),
-                    Bad = r.Float("bad"),
+                    Id = r.Str("id"), Name = r.Str("name"), Icon = r.Str("icon"), Max = r.Int("max"),
+                    BaseCost = r.Int("base_cost"), CostMult = r.Float("cost_mult", 2f), Desc = r.Str("desc")
                 });
-            }
+
+            foreach (var r in read("regulars"))
+                Regulars.Add(new RegularData
+                { Id = r.Str("id"), City = r.Str("city"), Name = r.Str("name"), Trait = ParseTrait(r.Str("trait")), Variant = r.Int("variant", 1) });
+
+            foreach (var r in read("goals"))
+                Goals.Add(new GoalData
+                { Id = r.Str("id"), Text = r.Str("text"), Type = r.Str("type"), Arg = r.Str("arg"), Count = r.Int("count", 1), Reward = r.Int("reward"), Panel = r.Str("panel") });
+
+            foreach (var r in read("reviews"))
+                Reviews.Add(new ReviewLine { Grade = r.Str("grade"), Taste = r.Str("taste"), Text = r.Str("text") });
 
             Validate();
-            Debug.Log($"[Data] 메뉴 {Menus.Count}, 도시 {Cities.Count}, 반응 {Reactions.Count}개 로드");
         }
+
+        static Trait ParseTrait(string s) => Enum.TryParse(s, true, out Trait t) ? t : Trait.Adventurer;
 
         static void Validate()
         {
-            bool hasStart = false;
-            foreach (var m in Menus) if (m.StartUnlocked) hasStart = true;
-            if (!hasStart) Debug.LogWarning("[Data] start_unlocked 메뉴가 하나도 없음");
-
             foreach (var m in Menus)
-                if (m.PrereqMenu.Length > 0 && !MenuById.ContainsKey(m.PrereqMenu))
-                    Debug.LogWarning($"[Data] 메뉴 {m.Id}: prereq_menu '{m.PrereqMenu}' 이(가) menus.csv에 없음");
-
-            foreach (var rc in Reactions)
             {
-                float sum = rc.Good + rc.Normal + rc.Bad;
-                if (Mathf.Abs(sum - 1f) > 0.01f)
-                    Debug.LogWarning($"[Data] 반응 확률 합이 1이 아님: {rc.MenuId}/{rc.Trait} = {sum}");
-                if (!MenuById.ContainsKey(rc.MenuId))
-                    Debug.LogWarning($"[Data] reactions의 menu_id '{rc.MenuId}' 이(가) menus.csv에 없음");
+                if (!TasteById.ContainsKey(m.Taste)) Debug.LogWarning($"[Data] {m.Id}: taste '{m.Taste}' 이(가) tastes.csv에 없음");
+                if (m.Prereq.Length > 0 && !MenuById.ContainsKey(m.Prereq)) Debug.LogWarning($"[Data] {m.Id}: prereq '{m.Prereq}' 이(가) menus.csv에 없음");
             }
-
+            foreach (var t in Tastes)
+                foreach (var row in t.ByTrait)
+                    if (row == null || Math.Abs(row.Good + row.Normal + row.Bad - 1f) > 0.01f)
+                        Debug.LogWarning($"[Data] tastes.csv '{t.Id}' 확률 합이 1이 아니거나 빠진 성향이 있음");
             foreach (var c in Cities)
-            {
-                float sum = c.Adventurer + c.Conservative + c.Gourmet;
-                if (Mathf.Abs(sum - 1f) > 0.01f)
-                    Debug.LogWarning($"[Data] 도시 {c.Id} 성향 구성비 합이 1이 아님: {sum}");
-            }
+                if (Math.Abs(c.TraitRatio[0] + c.TraitRatio[1] + c.TraitRatio[2] - 1f) > 0.01f)
+                    Debug.LogWarning($"[Data] cities.csv '{c.Id}' 성향 비율 합이 1이 아님");
         }
     }
 }

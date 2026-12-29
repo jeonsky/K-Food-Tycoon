@@ -14,3 +14,9 @@
 *.csproj
 *.sln
 *.slnx
+
+_versions/
+_backup_2D_20261229/
+_music_source/
+Claude outputs/
+bgm_*

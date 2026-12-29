@@ -1,51 +1,15 @@
-id,name,category,start_unlocked,price,cook_time,prereq_menu,prereq_mastery,research_cost,research_time
-m01_tteokbokki,오리지널 떡볶이,bunsik,true,10,3.0,,0,0,0
-m02_eomuk_skewer,부산 어묵꼬치,street,false,12,3.0,m01_tteokbokki,5,25,2.0
-m03_mini_gimbap,꼬마김밥 세트,bunsik,false,14,3.5,m02_eomuk_skewer,8,45,2.5
-m04_gyeran_ppang,길거리 계란빵,street,false,15,3.5,m03_mini_gimbap,10,70,3.0
-m05_hotteok,꿀씨앗 호떡,street,false,17,4.0,m04_gyeran_ppang,10,100,3.0
-m06_soondae,찰순대 & 간,bunsik,false,19,4.0,m05_hotteok,12,135,3.5
-m07_toast,길거리 햄치즈토스트,street,false,21,4.0,m06_soondae,12,175,3.5
-m08_fish_bun,슈크림 붕어빵,street,false,22,4.5,m07_toast,15,220,4.0
-m09_rabokki,치즈 라볶이,bunsik,false,25,4.5,m08_fish_bun,15,275,4.0
-m10_cup_chicken,순살 컵치킨,street,false,28,5.0,m09_rabokki,18,340,4.5
-m11_cheese_ball,모짜렐라 치즈볼,snack,false,30,5.0,m10_cup_chicken,18,420,4.5
-m12_potato_hotdog,통감자 핫도그,street,false,32,5.0,m11_cheese_ball,20,510,5.0
-m13_gimmari,바삭 김말이튀김,snack,false,34,5.5,m12_potato_hotdog,20,610,5.0
-m14_dakgangjeong,매콤달콤 닭강정,snack,false,38,5.5,m13_gimmari,22,730,5.5
-m15_soondae_bokkeum,야시장 순대볶음,bunsik,false,42,6.0,m14_dakgangjeong,22,870,5.5
-m16_twigim_platter,모둠 튀김 플래터,snack,false,45,6.0,m15_soondae_bokkeum,25,1030,6.0
-m17_korean_corn_cheese,콘치즈 철판구이,snack,false,47,6.0,m16_twigim_platter,25,1210,6.0
-m18_tuna_mayo_riceball,참치마요 주먹밥,bunsik,false,49,6.5,m17_korean_corn_cheese,25,1410,6.5
-m19_mandu_skewer,군만두 꼬치,snack,false,52,6.5,m18_tuna_mayo_riceball,28,1640,6.5
-m20_buldak_skewer,불닭 꼬치구이,street,false,56,7.0,m19_mandu_skewer,28,1900,7.0
-m21_jeyuk_bowl,직화 제육덮밥,pan,false,62,7.0,m20_buldak_skewer,28,2200,7.0
-m22_bulgogi_bowl,간장 불고기덮밥,pan,false,66,7.0,m21_jeyuk_bowl,30,2550,7.5
-m23_haemul_pajeon,해물파전,pan,false,70,7.5,m22_bulgogi_bowl,30,2950,7.5
-m24_kimchi_jeon,묵은지 김치전,pan,false,72,7.5,m23_haemul_pajeon,30,3400,8.0
-m25_jjukkumi_stirfry,매콤 쭈꾸미볶음,grill,false,78,8.0,m24_kimchi_jeon,32,3900,8.0
-m26_galbi_mandu,숯불 갈비만두,grill,false,82,8.0,m25_jjukkumi_stirfry,32,4450,8.5
-m27_dakgalbi,춘천 닭갈비 철판,grill,false,88,8.5,m26_galbi_mandu,35,5050,8.5
-m28_japchae_bap,잡채밥,pan,false,92,8.5,m27_dakgalbi,35,5700,9.0
-m29_bibimbap,전주 돌솥비빔밥,pan,false,98,9.0,m28_japchae_bap,35,6400,9.0
-m30_samgyeopsal_roll,삼겹살 김밥말이,grill,false,104,9.0,m29_bibimbap,38,7200,9.5
-m31_octopus_skewer,대왕 문어꼬치,grill,false,110,9.0,m30_samgyeopsal_roll,38,8100,9.5
-m32_kimchi_fried_rice,베이컨 김치볶음밥,pan,false,116,9.5,m31_octopus_skewer,40,9100,10.0
-m33_galbi_bowl,LA갈비 도시락,grill,false,125,9.5,m32_kimchi_fried_rice,40,10200,10.0
-m34_buldak_bokkeummyeon,불닭 치즈볶음면,pan,false,132,10.0,m33_galbi_bowl,40,11400,10.5
-m35_k_fried_chicken,양념 반반치킨,grill,false,142,10.0,m34_buldak_bokkeummyeon,42,12800,10.5
-m36_janchi_guksu,멸치 잔치국수,noodle,false,150,10.5,m35_k_fried_chicken,42,14400,11.0
-m37_bibim_guksu,새콤달콤 비빔국수,noodle,false,158,10.5,m36_janchi_guksu,42,16200,11.0
-m38_kimchi_jjigae,돼지고기 김치찌개,soup,false,168,11.0,m37_bibim_guksu,45,18200,11.5
-m39_doenjang_jjigae,차돌 된장찌개,soup,false,176,11.0,m38_kimchi_jjigae,45,20400,11.5
-m40_tteok_manduguk,사골 떡만둣국,soup,false,188,11.5,m39_doenjang_jjigae,45,22800,12.0
-m41_yukgaejang,얼큰 소고기 육개장,soup,false,200,11.5,m40_tteok_manduguk,48,25500,12.0
-m42_kalguksu,바지락 손칼국수,noodle,false,212,12.0,m41_yukgaejang,48,28500,12.5
-m43_sundubu_jjigae,해물 순두부찌개,soup,false,225,12.0,m42_kalguksu,50,31800,12.5
-m44_galbitang,왕갈비탕,soup,false,245,12.5,m43_sundubu_jjigae,50,35500,13.0
-m45_naengmyeon,평양식 물냉면,noodle,false,260,12.5,m44_galbitang,52,39500,13.0
-m46_rose_tteokbokki,크림 로제떡볶이,fusion,false,280,13.0,m45_naengmyeon,52,44000,13.5
-m47_truffle_bulgogi,트러플 한우불고기,fusion,false,310,13.5,m46_rose_tteokbokki,55,49500,13.5
-m48_yakgwa_cookie,개성약과 & 바닐라젤라토,dessert,false,335,13.5,m47_truffle_bulgogi,55,55500,14.0
-m49_hotteok_icecream,흑임자 호떡아이스크림,dessert,false,360,14.0,m48_yakgwa_cookie,58,62500,14.0
-m50_patbingsu,팥빙수 야시장 스페셜,dessert,false,400,15.0,m49_hotteok_icecream,60,70000,15.0
+id,name,taste,tier,price,cook_time,prereq,prereq_level,research_cost,research_time,city,start,desc
+m01_tteokbokki,떡볶이,spicy,1,10,5.0,,0,0,0,,true,"모든 것은 이 한 그릇에서 시작됐다"
+m02_gimbap,꼬마김밥,mild,1,11,4.6,,0,40,8,,false,"한입에 쏙, 누구나 편하게"
+m03_fish_bun,붕어빵,sweet,1,11,5.0,,0,70,12,,false,"머리부터 먹을까 꼬리부터 먹을까"
+m05_corn_dog,핫도그,savory,1,13,5.4,,0,110,15,,false,"겉은 바삭, 케첩은 지그재그"
+m06_kimchi_jeon,김치전,spicy,2,19,6.4,m01_tteokbokki,2,320,30,,false,"비 오는 날 매출 1위"
+m04_eomuk,어묵꼬치,mild,2,18,5.8,m02_gimbap,2,360,30,,false,"뜨끈한 국물은 서비스"
+m07_hotteok,꿀호떡,sweet,2,20,6.4,m03_fish_bun,2,420,35,,false,"꿀 조심! 입천장 조심!"
+m08_mandu,찐만두,savory,2,22,6.8,m05_corn_dog,2,480,40,,false,"뚜껑을 열면 김이 모락모락"
+m09_k_chicken,양념치킨,spicy,3,38,8.4,m06_kimchi_jeon,2,2600,75,,false,"이 맛을 알면 돌아갈 수 없다"
+m10_bibimbap,비빔밥,mild,3,36,7.8,m04_eomuk,2,2900,80,,false,"비비기 전에 사진부터"
+m12_patbingsu,팥빙수,sweet,3,37,7.8,m07_hotteok,2,3200,85,,false,"눈처럼 갈아 올린 여름"
+m11_bulgogi,불고기,savory,3,42,8.8,m08_mandu,2,3600,90,,false,"달큰한 간장 냄새가 골목을 채운다"
+m13_rose_tteokbokki,로제 떡볶이,savory,2,28,6.8,m01_tteokbokki,2,700,45,C01,false,"로마 한정. 크림과 고추장의 만남"
+m14_yakgwa_macaron,약과 마카롱,savory,3,52,8.2,m03_fish_bun,2,3000,70,C02,false,"파리 한정. 약과를 얹은 마카롱"

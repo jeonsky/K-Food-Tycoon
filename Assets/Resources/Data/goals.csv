@@ -1,0 +1,19 @@
+id,text,type,arg,count,reward,panel
+G01,떡볶이 5그릇 팔기,sell,m01_tteokbokki,5,30,
+G02,꼬마김밥 레시피 연구하기,unlock,m02_gimbap,1,40,recipe
+G03,메뉴판에 메뉴 2개 올리기,board,,2,40,board
+G04,테이블 늘리기,upgrade,table,1,60,shop
+G05,토끼 알바생 고용하기,upgrade,server,1,80,shop
+G06,떡볶이 Lv.3 만들기,level,m01_tteokbokki,3,120,
+G07,화제성 200 모으기,buzz,C01,200,150,sns
+G08,화구 늘리기,upgrade,stove,1,200,shop
+G09,레시피 5종 모으기,recipes,,5,250,recipe
+G10,단골 1명 만들기,regular,,1,300,sns
+G11,바이럴 1번 터뜨리기,viral,,1,350,sns
+G12,인테리어 바꾸기,upgrade,decor,1,300,shop
+G13,손님 120명 대접하기,served,,120,500,
+G14,파리에 2호점 열기,city,C02,1,1000,map
+G15,파리 한정 메뉴 만들기,unlock,m14_yakgwa_macaron,1,1500,recipe
+G16,레시피 10종 모으기,recipes,,10,2000,recipe
+G17,단골 5명 만들기,regular,,5,2500,sns
+G18,파리 화제성 2600 달성,buzz,C02,2600,5000,map

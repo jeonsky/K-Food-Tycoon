@@ -1,0 +1,13 @@
+id,city,name,trait,variant
+R01,C01,루카,Adventurer,1
+R02,C01,소피아,Conservative,1
+R03,C01,마르코,Conservative,2
+R04,C01,키아라,Gourmet,1
+R05,C01,토토,Adventurer,2
+R06,C01,할머니 로사,Conservative,3
+R07,C02,클레르,Gourmet,2
+R08,C02,쥘,Gourmet,1
+R09,C02,아멜리,Conservative,1
+R10,C02,위고,Adventurer,2
+R11,C02,마농,Gourmet,3
+R12,C02,레옹,Conservative,2

@@ -1,105 +1,390 @@
+using System;
 using System.Collections.Generic;
 using KFood.Data;
 
 namespace KFood.Core
 {
-    /// <summary>플레이 중 바뀌는 값(재화, 화제성, 도시 진행, 해금/판매 상태, 숙련도, 카드 큐)을 관리한다.</summary>
+    /// <summary>
+    /// 진행 상태와 규칙(해금·연구·업그레이드·메뉴판·목표·방치 수익).
+    /// UnityEngine에 의존하지 않아서 에디터 밖에서도 그대로 돌려 밸런스를 검증할 수 있다.
+    /// </summary>
     public class GameState
     {
-        public long Euro;
-        public long Buzz;
-        public string CityId = "";
-        public readonly HashSet<string> UnlockedMenus = new HashSet<string>();
-        public readonly HashSet<string> ActiveMenus = new HashSet<string>();
-        public readonly Queue<MenuData> PendingCardMenus = new Queue<MenuData>();
-        public readonly Dictionary<string, int> Mastery = new Dictionary<string, int>();
+        public SaveData Save { get; private set; }
 
-        public bool HasPendingCard => PendingCardMenus.Count > 0;
-        public MenuData CurrentPendingCard => PendingCardMenus.Count > 0 ? PendingCardMenus.Peek() : null;
+        /// <summary>현재 시각(유닉스 초). 시뮬레이션에서는 가짜 시계로 바꿔 끼운다.</summary>
+        public Func<double> Clock = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        public Func<DateTime> Today = () => DateTime.Now.Date;
 
-        public CityData CurrentCity
+        /// <summary>구조가 바뀔 때마다 올라간다. 패널은 이 값이 바뀌었을 때만 다시 그린다.</summary>
+        public int Version { get; private set; }
+        public void Touch() => Version++;
+
+        public event Action<MenuData> MenuUnlocked;
+        public event Action<UpgradeData, int> Upgraded;
+        public event Action<CityData> CityChanged;
+        public event Action<CityData> CityGoalCleared;
+        public event Action<MenuData, int> MenuLevelUp;
+        public event Action<GoalData> GoalClaimed;
+
+        // ── 조회 ─────────────────────────────────────────
+        public double Euro => Save.euro;
+        public CityData City => GameData.City(Save.cityId);
+        public CitySave CitySave => CityOf(Save.cityId);
+        public CitySave CityOf(string id) => Save.cities.Find(c => c.id == id);
+        public bool IsCityOpen(string id) => CityOf(id) != null;
+        public double Buzz => CitySave.buzz;
+        public List<string> Board => CitySave.board;
+
+        public bool IsUnlocked(string menuId) => Save.menus.Exists(m => m.id == menuId);
+        public int Sales(string menuId) => Save.menus.Find(m => m.id == menuId)?.sales ?? 0;
+
+        public int MenuLevel(string menuId)
+        {
+            int sales = Sales(menuId), lv = 1;
+            for (int i = 1; i < GameData.LevelSales.Length; i++) if (sales >= GameData.LevelSales[i]) lv = i + 1;
+            return lv;
+        }
+
+        public int UpgradeLevel(string id, CitySave city = null) => (city ?? CitySave).upgrades.Find(u => u.id == id)?.level ?? 0;
+        public int StoveCount => 1 + UpgradeLevel("stove");
+        public int TableCount => 1 + UpgradeLevel("table");
+        public int BoardSlots => GameData.Config.I("start_board_slots", 3) + UpgradeLevel("board");
+        public float CookSpeed => 1f + 0.15f * UpgradeLevel("speed");
+        /// <summary>알바생 업그레이드: Lv1 고용, Lv2 두 번째 고용, Lv3 걸음 빨라짐, Lv4 세 번째 고용</summary>
+        public int StaffCount => new[] { 0, 1, 2, 2, 3 }[Math.Min(4, UpgradeLevel("server"))];
+        public float ServeTime => new[] { 3.0f, 1.8f, 1.8f, 1.5f, 1.5f }[Math.Min(4, UpgradeLevel("server"))];
+        public int Decor => UpgradeLevel("decor");
+        public float CustomerInterval => GameData.Config.F("customer_interval", 4f) * (float)Math.Pow(0.91, UpgradeLevel("promo"));
+
+        public float MenuPrice(MenuData m) =>
+            m.Price * City.PriceMult * (1f + GameData.Config.F("level_price_bonus", .18f) * (MenuLevel(m.Id) - 1));
+
+        /// <summary>오늘의 유행 맛. 날짜와 도시로 정해지므로 매일 바뀌고, 껐다 켜도 같다.</summary>
+        public TasteData Trend
         {
             get
             {
-                for (int i = 0; i < GameData.Cities.Count; i++)
-                    if (GameData.Cities[i].Id == CityId) return GameData.Cities[i];
-                return GameData.Cities.Count > 0 ? GameData.Cities[0] : null;
+                int day = (int)(Today() - new DateTime(2024, 1, 1)).TotalDays;
+                int n = GameData.Tastes.Count;
+                int city = Math.Max(0, GameData.Cities.FindIndex(c => c.Id == Save.cityId));
+                return GameData.Tastes[(((day * 3 + day / n + city * 2) % n) + n) % n];
             }
         }
 
-        public CityData NextCity
+        /// <summary>메뉴와 손님 성향의 궁합. 0 싫어함 / 1 보통 / 2 좋아함</summary>
+        public static int Love(MenuData m, Trait t) => GameData.TasteById[m.Taste].ByTrait[(int)t].Love;
+
+        public float GoodChance(MenuData m, Trait t)
         {
-            get
+            var c = GameData.Config;
+            float g = GameData.TasteById[m.Taste].ByTrait[(int)t].Good
+                      + c.F("level_good_bonus", .03f) * (MenuLevel(m.Id) - 1) + 0.03f * Decor;
+            if (Trend.Id == m.Taste) g += c.F("trend_good_bonus", .1f);
+            return Math.Min(0.97f, g);
+        }
+
+        /// <summary>손님이 이 메뉴를 고를 가중치. 좋아하는 맛을 훨씬 자주 시킨다.</summary>
+        public static float OrderWeight(MenuData m, Trait t) => Love(m, t) == 2 ? 6f : Love(m, t) == 1 ? 1.6f : 0.35f;
+
+        /// <summary>현재 도시 손님 구성에서 이 메뉴판의 예상 호평률과 1인당 예상 매출.</summary>
+        public void Forecast(IList<string> board, out float good, out float income)
+        {
+            good = 0; income = 0;
+            if (board.Count == 0) return;
+            for (int t = 0; t < 3; t++)
             {
-                for (int i = 0; i < GameData.Cities.Count; i++)
+                float w = 0, g = 0, e = 0;
+                foreach (var id in board)
                 {
-                    if (GameData.Cities[i].Id == CityId)
-                        return i + 1 < GameData.Cities.Count ? GameData.Cities[i + 1] : null;
+                    var m = GameData.MenuById[id];
+                    float k = OrderWeight(m, (Trait)t), gc = GoodChance(m, (Trait)t);
+                    w += k; g += k * gc;
+                    e += k * MenuPrice(m) * (Trend.Id == m.Taste ? GameData.Config.F("trend_price_mult", 1.3f) : 1f) * (0.9f + 0.35f * gc);
                 }
-                return null;
+                good += City.TraitRatio[t] * g / w;
+                income += City.TraitRatio[t] * e / w;
             }
         }
 
-        public void Init()
+        // ── 시작/저장 ─────────────────────────────────────
+        public void NewGame()
         {
-            Euro = GameData.Config.Int("start_euro", 0);
-            Buzz = GameData.Config.Int("start_buzz", 0);
-            UnlockedMenus.Clear();
-            ActiveMenus.Clear();
-            PendingCardMenus.Clear();
-            Mastery.Clear();
-
-            foreach (var m in GameData.Menus)
-            {
-                Mastery[m.Id] = 0;
-                if (m.StartUnlocked)
-                {
-                    UnlockedMenus.Add(m.Id);
-                    PendingCardMenus.Enqueue(m);
-                }
-            }
-            CityId = GameData.Cities.Count > 0 ? GameData.Cities[0].Id : "";
+            Save = new SaveData { euro = GameData.Config.F("start_euro", 0), lastSeen = Clock() };
+            foreach (var m in GameData.Menus) if (m.Start) Save.menus.Add(new MenuSave { id = m.Id });
+            OpenCityInternal(GameData.Cities[0]);
+            Save.cityId = GameData.Cities[0].Id;
+            Touch();
         }
 
-        public bool IsUnlocked(string menuId) => UnlockedMenus.Contains(menuId);
-
-        public bool IsActiveMenu(string menuId) => ActiveMenus.Contains(menuId);
-
-        public int GetMastery(string menuId) => Mastery.TryGetValue(menuId, out int v) ? v : 0;
-
-        public void AddEuro(long amount) => Euro += amount;
-
-        public void AddBuzz(long amount) => Buzz += amount;
-
-        public void AddMastery(string menuId, int amount = 1) => Mastery[menuId] = GetMastery(menuId) + amount;
-
-        public void Unlock(string menuId)
+        public void LoadFrom(SaveData data)
         {
-            if (!UnlockedMenus.Add(menuId)) return;
-            if (GameData.MenuById.TryGetValue(menuId, out var menu))
-                PendingCardMenus.Enqueue(menu);
+            Save = data;
+            Save.menus.RemoveAll(m => !GameData.MenuById.ContainsKey(m.id));
+            foreach (var c in Save.cities) c.board.RemoveAll(id => !IsUnlocked(id));
+            Touch();
         }
 
-        public MenuData ConfirmCurrentCard()
+        void OpenCityInternal(CityData c)
         {
-            if (PendingCardMenus.Count == 0) return null;
-            MenuData confirmed = PendingCardMenus.Dequeue();
-            ActiveMenus.Add(confirmed.Id);
-            return confirmed;
+            var cs = new CitySave { id = c.Id };
+            Save.cities.Add(cs);
+            string prev = Save.cityId;
+            Save.cityId = c.Id;
+            AutoBoard();
+            Save.cityId = prev;
         }
 
-        public bool CanUnlockNextCity()
+        // ── 재화 ─────────────────────────────────────────
+        public void AddEuro(double v) => Save.euro = Math.Max(0, Save.euro + v);
+        bool Pay(double cost)
         {
-            var next = NextCity;
-            return next != null && Buzz >= next.UnlockBuzz;
-        }
-
-        public bool TryUnlockNextCity()
-        {
-            var next = NextCity;
-            if (next == null || Buzz < next.UnlockBuzz) return false;
-            CityId = next.Id;
+            if (Save.euro < cost) return false;
+            Save.euro -= cost;
             return true;
+        }
+
+        public void AddBuzz(double v)
+        {
+            var cs = CitySave;
+            cs.buzz = Math.Max(0, cs.buzz + v);
+            if (!cs.goalCleared && cs.buzz >= City.GoalBuzz)
+            {
+                cs.goalCleared = true;
+                Touch();
+                CityGoalCleared?.Invoke(City);
+            }
+        }
+
+        // ── 메뉴 ─────────────────────────────────────────
+        public void AddSale(string menuId)
+        {
+            var ms = Save.menus.Find(m => m.id == menuId);
+            if (ms == null) return;
+            int before = MenuLevel(menuId);
+            ms.sales++;
+            int after = MenuLevel(menuId);
+            if (after > before) { Touch(); MenuLevelUp?.Invoke(GameData.MenuById[menuId], after); }
+        }
+
+        public bool ToggleBoard(string menuId)
+        {
+            if (!IsUnlocked(menuId)) return false;
+            if (Board.Contains(menuId))
+            {
+                if (Board.Count <= 1) return false;          // 메뉴판을 완전히 비울 수는 없다
+                Board.Remove(menuId);
+            }
+            else
+            {
+                if (Board.Count >= BoardSlots) return false;
+                Board.Add(menuId);
+            }
+            Touch();
+            return true;
+        }
+
+        /// <summary>자동 편성: 1인당 예상 매출이 가장 높아지는 메뉴를 하나씩 채운다.</summary>
+        public void AutoBoard()
+        {
+            var pick = new List<string>();
+            while (pick.Count < Math.Min(BoardSlots, Save.menus.Count))
+            {
+                string best = null; float bestScore = -1;
+                foreach (var ms in Save.menus)
+                {
+                    if (pick.Contains(ms.id)) continue;
+                    pick.Add(ms.id);
+                    Forecast(pick, out float good, out float income);
+                    pick.RemoveAt(pick.Count - 1);
+                    float score = income * (0.5f + good);
+                    if (score > bestScore) { bestScore = score; best = ms.id; }
+                }
+                pick.Add(best);
+            }
+            Board.Clear();
+            Board.AddRange(pick);
+            Touch();
+        }
+
+        // ── 연구 ─────────────────────────────────────────
+        public bool IsResearching => !string.IsNullOrEmpty(Save.researchId);
+        public double ResearchRemaining => IsResearching ? Math.Max(0, Save.researchEndsAt - Clock()) : 0;
+        public float ResearchProgress =>
+            IsResearching ? (float)Math.Max(0, Math.Min(1, 1 - ResearchRemaining / Math.Max(.1, GameData.MenuById[Save.researchId].ResearchTime))) : 0;
+
+        public bool PrereqMet(MenuData m) =>
+            (m.Prereq.Length == 0 || (IsUnlocked(m.Prereq) && MenuLevel(m.Prereq) >= m.PrereqLevel))
+            && (m.City.Length == 0 || IsCityOpen(m.City));
+
+        public bool CanResearch(MenuData m) => !IsUnlocked(m.Id) && !IsResearching && PrereqMet(m) && Euro >= m.ResearchCost;
+
+        public bool StartResearch(MenuData m)
+        {
+            if (!CanResearch(m) || !Pay(m.ResearchCost)) return false;
+            Save.researchId = m.Id;
+            Save.researchEndsAt = Clock() + m.ResearchTime;
+            Touch();
+            return true;
+        }
+
+        void UpdateResearch()
+        {
+            if (!IsResearching || ResearchRemaining > 0) return;
+            var m = GameData.MenuById[Save.researchId];
+            Save.researchId = "";
+            if (!IsUnlocked(m.Id)) Save.menus.Add(new MenuSave { id = m.Id });
+            if (Board.Count < BoardSlots) Board.Add(m.Id);     // 빈 슬롯이 있으면 알아서 올려 준다
+            Touch();
+            MenuUnlocked?.Invoke(m);
+        }
+
+        // ── 업그레이드 ────────────────────────────────────
+        public long UpgradeCost(UpgradeData u) => (long)(u.CostAt(UpgradeLevel(u.Id)) * (City.PriceMult > 1f ? 2.2f : 1f));
+        public bool IsMaxed(UpgradeData u) => UpgradeLevel(u.Id) >= u.Max;
+
+        public bool BuyUpgrade(UpgradeData u)
+        {
+            if (IsMaxed(u) || !Pay(UpgradeCost(u))) return false;
+            var e = CitySave.upgrades.Find(x => x.id == u.Id);
+            if (e == null) CitySave.upgrades.Add(e = new UpgradeSave { id = u.Id });
+            e.level++;
+            Touch();
+            Upgraded?.Invoke(u, e.level);
+            return true;
+        }
+
+        // ── 도시 ─────────────────────────────────────────
+        public CityData PrevCity(CityData c)
+        {
+            int i = GameData.Cities.IndexOf(c);
+            return i > 0 ? GameData.Cities[i - 1] : null;
+        }
+
+        public bool CityConditionMet(CityData c)
+        {
+            var prev = PrevCity(c);
+            return prev == null || (CityOf(prev.Id)?.goalCleared ?? false);
+        }
+
+        public bool CanOpenCity(CityData c) => !IsCityOpen(c.Id) && CityConditionMet(c) && Euro >= c.OpenCost;
+
+        public bool OpenCity(CityData c)
+        {
+            if (!CanOpenCity(c) || !Pay(c.OpenCost)) return false;
+            OpenCityInternal(c);
+            MoveTo(c);
+            return true;
+        }
+
+        public void MoveTo(CityData c)
+        {
+            if (!IsCityOpen(c.Id) || Save.cityId == c.Id) return;
+            Save.cityId = c.Id;
+            Touch();
+            CityChanged?.Invoke(c);
+        }
+
+        /// <summary>지금 보고 있지 않은 지점들이 벌어다 주는 초당 수익.</summary>
+        public double BranchIncome
+        {
+            get
+            {
+                double s = 0;
+                foreach (var c in Save.cities) if (c.id != Save.cityId) s += c.incomePerSec;
+                return s * GameData.Config.F("branch_rate", .3f);
+            }
+        }
+
+        // ── 단골 ─────────────────────────────────────────
+        public RegularSave Regular(string id)
+        {
+            var r = Save.regulars.Find(x => x.id == id);
+            if (r == null) Save.regulars.Add(r = new RegularSave { id = id });
+            return r;
+        }
+
+        public bool IsRegular(string id) => (Save.regulars.Find(x => x.id == id)?.hearts ?? 0) >= GameData.Config.I("regular_hearts", 3);
+
+        public int RegularCount
+        {
+            get { int n = 0; foreach (var r in Save.regulars) if (r.hearts >= GameData.Config.I("regular_hearts", 3)) n++; return n; }
+        }
+
+        // ── 목표 ─────────────────────────────────────────
+        public GoalData Goal => Save.goalIndex < GameData.Goals.Count ? GameData.Goals[Save.goalIndex] : null;
+
+        public int GoalProgress(GoalData g)
+        {
+            switch (g.Type)
+            {
+                case "sell": return Sales(g.Arg);
+                case "unlock": return IsUnlocked(g.Arg) ? 1 : 0;
+                case "board": return Board.Count;
+                case "upgrade":
+                    int best = 0;
+                    foreach (var c in Save.cities) best = Math.Max(best, UpgradeLevel(g.Arg, c));
+                    return best;
+                case "level": return IsUnlocked(g.Arg) ? MenuLevel(g.Arg) : 0;
+                case "buzz": return (int)(CityOf(g.Arg)?.buzz ?? 0);
+                case "recipes": return Save.menus.Count;
+                case "regular": return RegularCount;
+                case "viral": return Save.viralCount;
+                case "served": return Save.served;
+                case "city": return IsCityOpen(g.Arg) ? 1 : 0;
+                default: return 0;
+            }
+        }
+
+        public bool GoalDone => Goal != null && GoalProgress(Goal) >= Goal.Count;
+
+        public bool ClaimGoal()
+        {
+            if (!GoalDone) return false;
+            var g = Goal;
+            AddEuro(g.Reward);
+            Save.goalIndex++;
+            Touch();
+            GoalClaimed?.Invoke(g);
+            return true;
+        }
+
+        // ── 방치 수익·출석 ────────────────────────────────
+        public double TotalIncomePerSec { get { double s = 0; foreach (var c in Save.cities) s += c.incomePerSec; return s; } }
+
+        /// <summary>자리를 비운 동안의 수익. 상한 시간(offline_cap_hours)까지만 쌓인다.</summary>
+        public double OfflineIncome(out double seconds)
+        {
+            var cfg = GameData.Config;
+            seconds = Math.Max(0, Clock() - Save.lastSeen);
+            double counted = Math.Min(seconds, cfg.F("offline_cap_hours", 4) * 3600);
+            return seconds < 60 ? 0 : Math.Floor(TotalIncomePerSec * cfg.F("offline_rate", .35f) * counted);
+        }
+
+        public bool CanAttend => Save.lastAttendDay != Today().ToString("yyyy-MM-dd");
+
+        /// <summary>오늘 받으면 며칠째인지(1~7). 하루라도 거르면 1일차로 돌아간다.</summary>
+        public int AttendDayIfClaimed =>
+            Save.lastAttendDay == Today().AddDays(-1).ToString("yyyy-MM-dd") ? Save.attendStreak % 7 + 1 : 1;
+
+        public long AttendReward(int day) => (long)(Math.Round(Math.Max(5, TotalIncomePerSec * 25) * day / 5.0) * 5) * (day == 7 ? 3 : 1);
+
+        public long ClaimAttend()
+        {
+            if (!CanAttend) return 0;
+            int day = AttendDayIfClaimed;
+            long r = AttendReward(day);
+            Save.attendStreak = day;
+            Save.lastAttendDay = Today().ToString("yyyy-MM-dd");
+            AddEuro(r);
+            Touch();
+            return r;
+        }
+
+        public void Tick(float dt)
+        {
+            UpdateResearch();
+            AddEuro(BranchIncome * dt);
         }
     }
 }
