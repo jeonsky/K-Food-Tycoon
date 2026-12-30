@@ -1,8 +1,8 @@
 id,name,icon,max,base_cost,cost_mult,desc
 stove,화구,up_stove,2,180,7.0,동시에 조리하는 요리 +1
 table,테이블,up_table,3,90,4.2,앉을 자리 +2
-server,알바생,face_staff_bunny,4,140,3.0,토끼 알바생을 고용해요 (최대 3명)
+server,알바생,face_staff_bunny,4,140,3.0,알바생이 늘거나 빨라져요 (최대 3명)
 speed,조리 도구,up_speed,8,60,1.85,조리 속도 +15%
-board,메뉴판,nav_board,2,260,8.0,메뉴판 슬롯 +1
+board,대표 메뉴,nav_board,2,260,8.0,대표 메뉴를 하나 더 정할 수 있어요
 promo,전단지,up_promo,6,80,2.3,손님이 9% 더 자주 방문
 decor,인테리어,up_decor,3,300,4.5,팁·호평·화제성 상승. 가게가 예뻐짐

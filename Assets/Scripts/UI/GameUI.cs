@@ -26,7 +26,7 @@ namespace KFood.UI
 
         Text cityName, buzzText, euroText, incomeText, goalText, goalCount, trendText, viralText, noticeText, fireSub;
         UIBar buzzBar, goalBar, viralBar;
-        Image trendIcon, trendCard, viralCard;
+        Image trendIcon, viralCard;
         UIButton goalBtn, fireBtn;
         RectTransform noticeRt;
         GameObject goalCard, mapDot, recipeDot, shopDot;
@@ -57,7 +57,19 @@ namespace KFood.UI
 
             if (offline > 0) popups.Offline(offline, away);
             if (state.CanAttend) popups.Attend();
-            if (s.Save.served == 0) Notice("어서 오세요! 가게는 알아서 돌아가요. 메뉴와 시설만 챙겨 주세요", 6f);
+            canvas.enabled = false;
+            TitleScreen.Show(transform, Begin);
+        }
+
+        bool begun;
+        /// <summary>시작 화면을 누른 뒤에 HUD와 팝업, 음악을 켠다.</summary>
+        void Begin()
+        {
+            begun = true;
+            canvas.enabled = true;
+            Sfx.Begin();
+            Sfx.Play("click", .6f);
+            if (state.Save.served == 0) Notice("어서 오세요! 가게는 알아서 돌아가요. 메뉴와 시설만 챙겨 주세요", 6f);
         }
 
         void Hook()
@@ -66,7 +78,14 @@ namespace KFood.UI
             sim.Ordered += g => Sfx.Play("pop", .28f);
             sim.FoodReady += g => Sfx.Play("ready", .3f);
             sim.Reviewed += r => { if (!panels.IsOpen) Toast(r); };
-            sim.ViralStarted += () => { Notice("바이럴 대폭발! 손님이 몰려와요", 5f); Sfx.Play("fanfare"); };
+            sim.ViralStarted += () =>
+            {
+                Sfx.Play("fanfare");
+                if (state.Save.reelSeen) { Notice("바이럴 대폭발! 손님이 몰려와요", 5f); return; }
+                state.Save.reelSeen = true;                    // 첫 바이럴만 릴스 화면으로 보여 준다
+                panels.Close();
+                popups.Reel(world);
+            };
             sim.BusAnnounced += () => Notice($"곧 {TraitName(sim.BusTrait)} 단체 관광버스 도착! {LoveTaste(sim.BusTrait)} 맛을 준비해요", 8f);
             sim.BusArrived += () => { Notice($"{TraitName(sim.BusTrait)} 단체 손님 도착!", 4f); Sfx.Play("bus"); };
             state.MenuUnlocked += m => { popups.NewMenu(m); Sfx.Play("fanfare"); };
@@ -103,10 +122,6 @@ namespace KFood.UI
             sc.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             root = (RectTransform)go.transform;
 
-            var tap = Flat(root, "TapArea", Color.clear);
-            tap.raycastTarget = true;
-            Fill(tap.rectTransform);
-            tap.gameObject.AddComponent<TapCatcher>().OnTap = p => Tap(p);
             bubbleLayer = Fill(Node(root, "Bubbles"));
             popLayer = Fill(Node(root, "Pops"));
         }
@@ -123,12 +138,13 @@ namespace KFood.UI
             buzzText = LabelAt(city.transform, "", 23, SubInk, TR, -24, -18, 250, 44, TextAnchor.MiddleRight);
             LabelAt(city.transform, "화제성", 22, SubInk, TL, 72, -64, 120, 26);
 
-            // 오늘의 유행 맛
-            trendCard = Card(root, "Trend", Paper);
-            At(trendCard.rectTransform, TL, 484, -24, 236, 84);
-            trendIcon = Icon(trendCard.transform, "taste_spicy", CL, 14, 0, 58);
-            LabelAt(trendCard.transform, "오늘의 유행", 20, SubInk, TL, 82, -10, 150, 28);
-            trendText = LabelAt(trendCard.transform, "", 30, Ink, TL, 82, -36, 150, 38);
+            // 오늘의 유행 맛: 무엇이 좋은지 바로 읽히게 효과를 같이 적는다
+            var trend = Button(root, "Trend", Paper, () => Notice($"오늘은 {state.Trend.Name} 메뉴가 유행! 대표 메뉴로 올리면 더 많이 벌어요", 4f));
+            At((RectTransform)trend.transform, TL, 484, -24, 376, 91);
+            trendIcon = Icon(trend.Content, "taste_spicy", CL, 14, 0, 60);
+            LabelAt(trend.Content, "오늘의 유행", 21, SubInk, TL, 86, -9, 120, 32);
+            trendText = LabelAt(trend.Content, "", 30, Ink, TL, 204, -7, 160, 36);
+            LabelAt(trend.Content, $"가격 {GameData.Config.F("trend_price_mult", 1.3f):0.#}배, 화제성 {GameData.Config.F("trend_buzz_mult", 1.5f):0.#}배", 22, Coral, TL, 86, -43, 284, 32);
 
             // 목표
             var goal = Card(root, "Goal", Paper);
@@ -155,14 +171,19 @@ namespace KFood.UI
             mi.color = state.Save.muted ? new Color(1, 1, 1, .3f) : Color.white;
             mute.OnClick = () => { state.Save.muted = !state.Save.muted; Sfx.ApplyMute(); mi.color = state.Save.muted ? new Color(1, 1, 1, .3f) : Color.white; };
 
+            // 낮·밤과 날씨
+            var sky = Button(root, "Sky", Paper, () => panels.Toggle("sky"));
+            At((RectTransform)sky.transform, TR, -424, -24, 78, 84);
+            Icon(sky.Content, "nav_sky", C, 0, 0, 58);
+
             // 가운데 위: 바이럴 게이지
             viralCard = Card(root, "Viral", Paper);
-            At(viralCard.rectTransform, TC, 150, -24, 440, 60);
+            At(viralCard.rectTransform, TC, 150, -24, 426, 60);
             viralGroup = viralCard.gameObject.AddComponent<CanvasGroup>();
             Icon(viralCard.transform, "nav_sns", CL, 12, 0, 48);
             viralText = LabelAt(viralCard.transform, "바이럴", 24, Ink, CL, 66, 0, 130, 40);
             viralBar = Bar(viralCard.transform, Coral, PaperDim);
-            At((RectTransform)viralBar.transform, CR, -20, 0, 216, 20);
+            At((RectTransform)viralBar.transform, CR, -20, 0, 202, 20);
 
             // 안내 문구
             var n = Box(root, "Notice", new Color(Ink.r, Ink.g, Ink.b, .9f), Pill, 1.9f);
@@ -199,11 +220,13 @@ namespace KFood.UI
             fireBtn = Button(root, "Fire", Coral, null, 1f);
             At((RectTransform)fireBtn.transform, BR, -28, 24, 230, 140);
             fireBtn.FireOnDown = true;
-            fireBtn.OnClick = () => Tap(RectTransformUtility.WorldToScreenPoint(null, fireBtn.transform.position) + new Vector2(0, 70));
+            fireBtn.OnClick = Tap;
             Icon(fireBtn.Content, "fire", CL, 10, 0, 92);
             LabelAt(fireBtn.Content, "불 세게!", 34, Color.white, CR, -14, 14, 126, 44, TextAnchor.MiddleCenter);
             fireSub = LabelAt(fireBtn.Content, "조리 가속", 22, new Color(1, .92f, .86f), CR, -14, -24, 126, 30, TextAnchor.MiddleCenter);
         }
+
+        public void RefreshSky() => world.Sky.Apply(false);
 
         void OpenGoalPanel()
         {
@@ -214,11 +237,12 @@ namespace KFood.UI
 
         // ── 탭 ───────────────────────────────────────────
         float lastTap;
-        void Tap(Vector2 screen)
+        /// <summary>"불 세게!" 버튼(또는 스페이스바)을 눌렀을 때만 조리를 앞당긴다.</summary>
+        void Tap()
         {
             if (Time.unscaledTime - lastTap < .09f) return;       // 매크로로 과도하게 빨라지지 않게 초당 약 11회로 제한
             lastTap = Time.unscaledTime;
-            if (sim.Tap()) { Sfx.Play("sizzle", .35f); AddPop(screen, "화르륵!", 26, Yellow); }
+            if (sim.Tap()) { Sfx.Play("sizzle", .35f); AddPop(RectTransformUtility.WorldToScreenPoint(null, fireBtn.transform.position) + new Vector2(-115, 140) * canvas.scaleFactor, "화르륵!", 30, Yellow); }
         }
 
         // ── 말풍선 ────────────────────────────────────────
@@ -349,7 +373,7 @@ namespace KFood.UI
             if (state == null) return;
 #if ENABLE_INPUT_SYSTEM
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.spaceKey.wasPressedThisFrame && !popups.IsOpen) Tap(world.StovePoint(0));
+            if (begun && kb != null && kb.spaceKey.wasPressedThisFrame && !popups.IsOpen) Tap();
             if (kb != null && kb.escapeKey.wasPressedThisFrame) panels.Close();
 #endif
             float udt = Time.unscaledDeltaTime;
@@ -387,7 +411,7 @@ namespace KFood.UI
             float nx = panels.IsOpen ? -260 : 150;
             noticeRt.anchoredPosition = Vector2.Lerp(noticeRt.anchoredPosition, new Vector2(nx, -100), 1 - Mathf.Exp(-10 * udt));
             panels.Tick();
-            popups.Tick();
+            if (begun) popups.Tick();
         }
 
         void LateUpdate()
@@ -452,7 +476,8 @@ namespace KFood.UI
         void RebuildBoardRow()
         {
             for (int i = boardRow.childCount - 1; i >= 0; i--) Destroy(boardRow.GetChild(i).gameObject);
-            for (int i = 0; i < state.BoardSlots; i++)
+            int n = state.BoardSlots;
+            for (int i = 0; i < n; i++)
             {
                 bool has = i < state.Board.Count;
                 var b = Button(boardRow, "Slot" + i, has ? Paper : PaperDim, () => panels.Open("board"));
@@ -461,7 +486,12 @@ namespace KFood.UI
                 var m = GameData.MenuById[state.Board[i]];
                 Icon(b.Content, "food_" + m.Id, TC, 0, -6, 70);
                 LabelAt(b.Content, "Lv." + state.MenuLevel(m.Id), 21, TasteColor(m.Taste), BC, 0, 3, 100, 26, TextAnchor.MiddleCenter);
+                Icon(b.Content, "star", TL, -6, 8, 38);
             }
+            var all = Button(boardRow, "All", PaperDim, () => panels.Open("board"));
+            At((RectTransform)all.transform, BL, n * 116, 0, 138, 112);
+            LabelAt(all.Content, $"{state.Selling.Count}종", 34, Ink, C, 0, 16, 130, 44, TextAnchor.MiddleCenter);
+            LabelAt(all.Content, "판매 중", 22, SubInk, C, 0, -22, 130, 30, TextAnchor.MiddleCenter);
         }
     }
 }

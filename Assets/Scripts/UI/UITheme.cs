@@ -188,8 +188,10 @@ namespace KFood.UI
 
         public static string Duration(double sec)
         {
-            if (sec >= 3600) return $"{(int)(sec / 3600)}시간 {(int)(sec % 3600 / 60)}분";
-            return sec >= 60 ? $"{(int)(sec / 60)}분 {(int)(sec % 60)}초" : $"{Math.Ceiling(sec)}초";
+            int s = (int)Math.Ceiling(sec), h = s / 3600, m = s % 3600 / 60;
+            if (h > 0) return m > 0 ? $"{h}시간 {m}분" : $"{h}시간";
+            if (m > 0) return s % 60 > 0 ? $"{m}분 {s % 60}초" : $"{m}분";
+            return $"{s}초";
         }
     }
 

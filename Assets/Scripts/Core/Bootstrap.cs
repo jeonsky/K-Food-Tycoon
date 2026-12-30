@@ -25,7 +25,11 @@ namespace KFood.Core
 
         void Awake()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Application.targetFrameRate = -1;           // 브라우저가 화면 주사율에 맞춰 준다
+#else
             Application.targetFrameRate = 60;
+#endif
             Application.runInBackground = true;
 
             State = new GameState();

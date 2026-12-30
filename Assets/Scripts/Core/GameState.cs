@@ -34,7 +34,27 @@ namespace KFood.Core
         public CitySave CityOf(string id) => Save.cities.Find(c => c.id == id);
         public bool IsCityOpen(string id) => CityOf(id) != null;
         public double Buzz => CitySave.buzz;
+        /// <summary>대표 메뉴. 배운 메뉴는 전부 팔리고, 여기 올린 것만 더 자주 주문되고 비싸게 팔린다.</summary>
         public List<string> Board => CitySave.board;
+        public bool IsFeatured(string menuId) => Board.Contains(menuId);
+        public float FeaturePrice(string menuId) => IsFeatured(menuId) ? GameData.Config.F("feature_price_mult", 1.2f) : 1f;
+
+        /// <summary>도시 한정 메뉴는 그 도시에서만 판다.</summary>
+        public bool SoldHere(MenuData m) => m.City.Length == 0 || m.City == Save.cityId;
+        readonly List<string> selling = new List<string>();
+        int sellingVersion = -1;
+        string sellingCity;
+        public List<string> Selling
+        {
+            get
+            {
+                if (sellingVersion == Version && sellingCity == Save.cityId) return selling;
+                sellingVersion = Version; sellingCity = Save.cityId;
+                selling.Clear();
+                foreach (var ms in Save.menus) if (SoldHere(GameData.MenuById[ms.id])) selling.Add(ms.id);
+                return selling;
+            }
+        }
 
         public bool IsUnlocked(string menuId) => Save.menus.Exists(m => m.id == menuId);
         public int Sales(string menuId) => Save.menus.Find(m => m.id == menuId)?.sales ?? 0;
@@ -49,11 +69,11 @@ namespace KFood.Core
         public int UpgradeLevel(string id, CitySave city = null) => (city ?? CitySave).upgrades.Find(u => u.id == id)?.level ?? 0;
         public int StoveCount => 1 + UpgradeLevel("stove");
         public int TableCount => 1 + UpgradeLevel("table");
-        public int BoardSlots => GameData.Config.I("start_board_slots", 3) + UpgradeLevel("board");
+        public int BoardSlots => GameData.Config.I("start_board_slots", 1) + UpgradeLevel("board");
         public float CookSpeed => 1f + 0.15f * UpgradeLevel("speed");
-        /// <summary>알바생 업그레이드: Lv1 고용, Lv2 두 번째 고용, Lv3 걸음 빨라짐, Lv4 세 번째 고용</summary>
-        public int StaffCount => new[] { 0, 1, 2, 2, 3 }[Math.Min(4, UpgradeLevel("server"))];
-        public float ServeTime => new[] { 3.0f, 1.8f, 1.8f, 1.5f, 1.5f }[Math.Min(4, UpgradeLevel("server"))];
+        /// <summary>알바생 업그레이드: 처음부터 1명. Lv1 두 번째 고용, Lv2 걸음 빨라짐, Lv3 세 번째 고용, Lv4 걸음 빨라짐</summary>
+        public int StaffCount => new[] { 1, 2, 2, 3, 3 }[Math.Min(4, UpgradeLevel("server"))];
+        public float ServeTime => new[] { 3.2f, 2.6f, 1.9f, 1.8f, 1.4f }[Math.Min(4, UpgradeLevel("server"))];
         public int Decor => UpgradeLevel("decor");
         public float CustomerInterval => GameData.Config.F("customer_interval", 4f) * (float)Math.Pow(0.91, UpgradeLevel("promo"));
 
@@ -87,20 +107,25 @@ namespace KFood.Core
         /// <summary>손님이 이 메뉴를 고를 가중치. 좋아하는 맛을 훨씬 자주 시킨다.</summary>
         public static float OrderWeight(MenuData m, Trait t) => Love(m, t) == 2 ? 6f : Love(m, t) == 1 ? 1.6f : 0.35f;
 
-        /// <summary>현재 도시 손님 구성에서 이 메뉴판의 예상 호평률과 1인당 예상 매출.</summary>
-        public void Forecast(IList<string> board, out float good, out float income)
+        static float OrderWeight(MenuData m, Trait t, bool featured) =>
+            OrderWeight(m, t) * (featured ? GameData.Config.F("feature_order_mult", 2.5f) : 1f);
+        public float OrderChanceWeight(MenuData m, Trait t) => OrderWeight(m, t, IsFeatured(m.Id));
+
+        /// <summary>대표 메뉴를 featured로 정했을 때, 현재 도시 손님 구성의 예상 호평률과 1인당 예상 매출.</summary>
+        public void Forecast(IList<string> featured, out float good, out float income)
         {
             good = 0; income = 0;
-            if (board.Count == 0) return;
+            if (Selling.Count == 0) return;
             for (int t = 0; t < 3; t++)
             {
                 float w = 0, g = 0, e = 0;
-                foreach (var id in board)
+                foreach (var id in Selling)
                 {
                     var m = GameData.MenuById[id];
-                    float k = OrderWeight(m, (Trait)t), gc = GoodChance(m, (Trait)t);
+                    bool star = featured.Contains(id);
+                    float k = OrderWeight(m, (Trait)t, star), gc = GoodChance(m, (Trait)t);
                     w += k; g += k * gc;
-                    e += k * MenuPrice(m) * (Trend.Id == m.Taste ? GameData.Config.F("trend_price_mult", 1.3f) : 1f) * (0.9f + 0.35f * gc);
+                    e += k * MenuPrice(m) * (star ? GameData.Config.F("feature_price_mult", 1.2f) : 1f) * (Trend.Id == m.Taste ? GameData.Config.F("trend_price_mult", 1.3f) : 1f) * (0.9f + 0.35f * gc);
                 }
                 good += City.TraitRatio[t] * g / w;
                 income += City.TraitRatio[t] * e / w;
@@ -121,7 +146,12 @@ namespace KFood.Core
         {
             Save = data;
             Save.menus.RemoveAll(m => !GameData.MenuById.ContainsKey(m.id));
-            foreach (var c in Save.cities) c.board.RemoveAll(id => !IsUnlocked(id));
+            foreach (var c in Save.cities)
+            {
+                c.board.RemoveAll(id => !IsUnlocked(id) || (GameData.MenuById[id].City.Length > 0 && GameData.MenuById[id].City != c.id));
+                int slots = GameData.Config.I("start_board_slots", 1) + UpgradeLevel("board", c);
+                if (c.board.Count > slots) c.board.RemoveRange(slots, c.board.Count - slots);     // 예전 세이브는 칸이 더 많았다
+            }
             Touch();
         }
 
@@ -167,38 +197,40 @@ namespace KFood.Core
             if (after > before) { Touch(); MenuLevelUp?.Invoke(GameData.MenuById[menuId], after); }
         }
 
+        /// <summary>대표 메뉴로 올리거나 내린다. 자리가 꽉 찼으면 가장 먼저 올린 것과 바꾼다.</summary>
         public bool ToggleBoard(string menuId)
         {
-            if (!IsUnlocked(menuId)) return false;
+            if (!IsUnlocked(menuId) || !SoldHere(GameData.MenuById[menuId])) return false;
             if (Board.Contains(menuId))
             {
-                if (Board.Count <= 1) return false;          // 메뉴판을 완전히 비울 수는 없다
+                if (Board.Count <= 1) return false;          // 대표 메뉴는 하나 이상 있어야 한다
                 Board.Remove(menuId);
             }
             else
             {
-                if (Board.Count >= BoardSlots) return false;
+                if (Board.Count >= BoardSlots) Board.RemoveAt(0);
                 Board.Add(menuId);
             }
+            Save.featurePicks++;
             Touch();
             return true;
         }
 
-        /// <summary>자동 편성: 1인당 예상 매출이 가장 높아지는 메뉴를 하나씩 채운다.</summary>
+        /// <summary>자동 선택: 1인당 예상 매출이 가장 높아지는 대표 메뉴를 하나씩 채운다.</summary>
         public void AutoBoard()
         {
             var pick = new List<string>();
-            while (pick.Count < Math.Min(BoardSlots, Save.menus.Count))
+            while (pick.Count < Math.Min(BoardSlots, Selling.Count))
             {
                 string best = null; float bestScore = -1;
-                foreach (var ms in Save.menus)
+                foreach (var id in Selling)
                 {
-                    if (pick.Contains(ms.id)) continue;
-                    pick.Add(ms.id);
+                    if (pick.Contains(id)) continue;
+                    pick.Add(id);
                     Forecast(pick, out float good, out float income);
                     pick.RemoveAt(pick.Count - 1);
                     float score = income * (0.5f + good);
-                    if (score > bestScore) { bestScore = score; best = ms.id; }
+                    if (score > bestScore) { bestScore = score; best = id; }
                 }
                 pick.Add(best);
             }
@@ -234,7 +266,7 @@ namespace KFood.Core
             var m = GameData.MenuById[Save.researchId];
             Save.researchId = "";
             if (!IsUnlocked(m.Id)) Save.menus.Add(new MenuSave { id = m.Id });
-            if (Board.Count < BoardSlots) Board.Add(m.Id);     // 빈 슬롯이 있으면 알아서 올려 준다
+            if (Board.Count < BoardSlots && SoldHere(m)) Board.Add(m.Id);     // 빈 슬롯이 있으면 알아서 올려 준다
             Touch();
             MenuUnlocked?.Invoke(m);
         }
@@ -321,6 +353,7 @@ namespace KFood.Core
                 case "sell": return Sales(g.Arg);
                 case "unlock": return IsUnlocked(g.Arg) ? 1 : 0;
                 case "board": return Board.Count;
+                case "feature": return Save.featurePicks;
                 case "upgrade":
                     int best = 0;
                     foreach (var c in Save.cities) best = Math.Max(best, UpgradeLevel(g.Arg, c));

@@ -60,6 +60,7 @@ namespace KFood.EditorTools
         [MenuItem("K-Food/테스트/유로 +10,000")] static void Euro() { if (Running) Running.State.AddEuro(10000); }
         [MenuItem("K-Food/테스트/화제성 +500")] static void Buzz() { if (Running) Running.State.AddBuzz(500); }
         [MenuItem("K-Food/테스트/바이럴 발동")] static void Viral() { if (Running) Running.Sim.StartViral(); }
+        [MenuItem("K-Food/테스트/첫 바이럴 화면 다시 보기")] static void Reel() { if (Running) { Running.State.Save.reelSeen = false; Running.Sim.StartViral(); } }
         [MenuItem("K-Food/테스트/연구 즉시 완료")] static void Research() { if (Running) Running.State.Save.researchEndsAt = 0; }
 
         [MenuItem("K-Food/스크린샷 저장")]

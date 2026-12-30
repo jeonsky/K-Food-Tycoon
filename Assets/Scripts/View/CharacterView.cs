@@ -22,6 +22,7 @@ namespace KFood.View
         {
             var go = new GameObject(key);
             go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one * (key == "staff_tiger" ? 1f : key.StartsWith("staff") ? .92f : .86f);     // 가게가 넓어 보이게 손님을 조금 작게
             var v = go.AddComponent<CharacterView>();
             v.model = Assets3D.Spawn("Characters/" + key, go.transform).transform;
             foreach (var t in v.model.GetComponentsInChildren<Transform>())

@@ -10,7 +10,9 @@ TrueTypeFontImporter:
   includeFontData: 1
   fontNames:
   - Jua
-  fallbackFontReferences: []
+  - NanumGothic
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 42d5af60d69994a95838529e54cce4a1, type: 3}
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1

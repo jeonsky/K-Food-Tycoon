@@ -98,6 +98,7 @@ namespace KFood.UI
                 case "shop": BuildShop(); break;
                 case "sns": BuildSns(); break;
                 case "map": BuildMap(); break;
+                case "sky": BuildSky(); break;
             }
             foreach (var a in live) a();
             var sr = body.GetComponentInChildren<ScrollRect>();
@@ -132,7 +133,7 @@ namespace KFood.UI
         // ── 메뉴판 편성 ───────────────────────────────────
         void BuildBoard()
         {
-            Head("오늘의 메뉴판", "손님이 좋아하는 맛을 올리면 호평과 매출이 올라가요");
+            Head("오늘의 메뉴판", "배운 메뉴는 모두 팔려요. 대표 메뉴는 더 자주, 20% 비싸게!");
             float x = 0, w = (W - 56 - 24) / 3;
             for (int i = 0; i < 3; i++)
             {
@@ -154,14 +155,14 @@ namespace KFood.UI
             LabelAt(f.transform, $"{good * 100:0}%", 40, good > .62f ? Yellow : Color.white, TL, 24, -38, 140, 46);
             LabelAt(f.transform, "손님당 매출", 22, new Color(1, 1, 1, .7f), TL, 196, -10, 160, 30);
             LabelAt(f.transform, $"€{income:0.0}", 40, Color.white, TL, 196, -38, 180, 46);
-            var auto = Button(f.transform, "Auto", Green, () => { state.AutoBoard(); ui.Notice("지금 손님 구성에 맞춰 편성했어요", 2.5f); });
+            var auto = Button(f.transform, "Auto", Green, () => { state.AutoBoard(); ui.Notice("지금 손님 구성에 맞춰 대표 메뉴를 골랐어요", 2.5f); });
             At((RectTransform)auto.transform, CR, -16, 0, 210, 64);
-            ButtonText(auto, "자동 편성", 27);
+            ButtonText(auto, "자동 선택", 27);
 
-            LabelAt(body, $"메뉴 {state.Board.Count} / {state.BoardSlots}칸", 26, Ink, TL, 4, -224, 300, 36);
-            LabelAt(body, "눌러서 올리거나 내려요", 21, SubInk, TR, -4, -224, 340, 36, TextAnchor.MiddleRight, true);
+            LabelAt(body, $"대표 메뉴 {state.Board.Count} / {state.BoardSlots}", 26, Ink, TL, 4, -224, 300, 36);
+            LabelAt(body, "눌러서 대표 메뉴로 정해요", 21, SubInk, TR, -4, -224, 340, 36, TextAnchor.MiddleRight, true);
 
-            var menus = GameData.Menus.FindAll(m => state.IsUnlocked(m.Id));
+            var menus = GameData.Menus.FindAll(m => state.Selling.Contains(m.Id));
             const float ch = 212;
             var ct = Scroll(268, Mathf.Ceil(menus.Count / 3f) * (ch + 12));
             for (int i = 0; i < menus.Count; i++)
@@ -172,19 +173,19 @@ namespace KFood.UI
                 b.OnClick = () =>
                 {
                     if (state.ToggleBoard(m.Id)) return;
-                    ui.Notice(state.Board.Contains(m.Id) ? "메뉴판에는 메뉴가 하나 이상 있어야 해요" : "칸이 꽉 찼어요. 다른 메뉴를 먼저 내려 주세요", 2.5f);
+                    ui.Notice("대표 메뉴는 하나 이상 있어야 해요", 2.5f);
                 };
                 At((RectTransform)b.transform, TL, i % 3 * (w + 12), -(i / 3) * (ch + 12), w, ch);
                 Icon(b.Content, "food_" + m.Id, TC, 0, -8, 100);
                 LabelAt(b.Content, m.Name, 26, Ink, BC, 0, 62, w - 10, 34, TextAnchor.MiddleCenter);
                 Icon(b.Content, "taste_" + m.Taste, BL, 16, 24, 32);
-                LabelAt(b.Content, $"€{state.MenuPrice(m):0}", 24, TasteColor(m.Taste), BL, 54, 24, 80, 32);
+                LabelAt(b.Content, $"€{state.MenuPrice(m) * state.FeaturePrice(m.Id):0}", 24, TasteColor(m.Taste), BL, 54, 24, 80, 32);
                 LabelAt(b.Content, "Lv." + state.MenuLevel(m.Id), 24, SubInk, BR, -16, 24, 80, 32, TextAnchor.MiddleRight);
                 var bar = Bar(b.Content, TasteColor(m.Taste), Line);
                 At((RectTransform)bar.transform, BC, 0, 10, w - 32, 9);
                 live.Add(() => bar.Set(LevelProgress(m)));
                 if (state.Trend.Id == m.Taste) Tag(b.Content, "유행", Coral);
-                if (on) Tag(b.Content, "판매 중", Green, true);
+                if (on) Tag(b.Content, "대표", Green, true);
             }
         }
 
@@ -241,10 +242,10 @@ namespace KFood.UI
                 }
             }
             float sy = -GameData.Tastes.Count * rowH;
-            LabelAt(ct, "도시 한정", 26, Ink, TL, 4, sy - 2, 300, 36);
+            LabelAt(ct, state.City.Name + " 한정", 26, Ink, TL, 4, sy - 2, 300, 36);
             int si = 0;
             foreach (var m in GameData.Menus)
-                if (m.IsSpecial) RecipeCard(ct, m, lab + si++ * (cw + 12), sy - 38, cw, rowH - 12);
+                if (m.IsSpecial && m.City == state.Save.cityId) RecipeCard(ct, m, lab + si++ * (cw + 12), sy - 38, cw, rowH - 12);
         }
 
         void RecipeCard(Transform p, MenuData m, float x, float y, float w, float h)
@@ -274,7 +275,7 @@ namespace KFood.UI
             }
             var b = Button(c.transform, "Go", Blue, () => { if (state.StartResearch(m)) Sfx.Play("upgrade"); });
             At((RectTransform)b.transform, BC, 0, 10, w - 24, 58);
-            ButtonText(b, $"€{Num(m.ResearchCost)}", 25);
+            ButtonText(b, $"€{Num(m.ResearchCost)} · {Duration(m.ResearchTime)}", 21);
             live.Add(() => b.SetOn(state.CanResearch(m)));
         }
 
@@ -352,6 +353,37 @@ namespace KFood.UI
                 var bt = ButtonText(b, "", 21);
                 live.Add(() => { bt.text = $"답글 €{Num(sim.ReplyCost)}"; b.SetOn(state.Euro >= sim.ReplyCost); });
             }
+        }
+
+        // ── 낮·밤과 날씨 ──────────────────────────────────
+        void BuildSky()
+        {
+            Head("가게 분위기", "원하는 시간과 날씨를 골라요. 매출에는 영향이 없어요");
+            LabelAt(body, "시간", 30, Ink, TL, 4, 0, 300, 44);
+            for (int i = 1; i <= 3; i++)
+            {
+                int k = i;
+                var t = (DayTime)i;
+                Color c = t == DayTime.Day ? new Color(.62f, .83f, .95f) : t == DayTime.Sunset ? new Color(1f, .72f, .55f) : new Color(.24f, .27f, .48f);
+                Choice(i - 1, 3, -52, Atmosphere.TimeName(t), c, t == DayTime.Night, Mathf.Max(1, state.Save.timeMode) == i, () => state.Save.timeMode = k);
+            }
+            LabelAt(body, "날씨", 30, Ink, TL, 4, -236, 300, 44);
+            for (int i = 1; i <= 4; i++)
+            {
+                int k = i;
+                var w = (Weather)i;
+                Color c = w == Weather.Clear ? new Color(1f, .89f, .56f) : w == Weather.Cloudy ? new Color(.80f, .83f, .87f) : w == Weather.Rain ? new Color(.60f, .72f, .86f) : new Color(.90f, .95f, 1f);
+                Choice(i - 1, 4, -288, Atmosphere.WeatherName(w), c, false, Mathf.Max(1, state.Save.weatherMode) == i, () => state.Save.weatherMode = k);
+            }
+        }
+
+        void Choice(int col, int cols, float y, string name, Color c, bool dark, bool on, Action pick)
+        {
+            float w = (W - 56 - (cols - 1) * 12) / cols;
+            var b = Button(body, name, c, () => { pick(); state.Touch(); ui.RefreshSky(); }, 1.1f);
+            At((RectTransform)b.transform, TL, col * (w + 12), y, w, 156);
+            LabelAt(b.Content, name, 32, dark ? Color.white : Ink, C, 0, 0, w - 8, 44, TextAnchor.MiddleCenter);
+            if (on) Tag(b.Content, "선택", Green, true);
         }
 
         // ── 도시 지도 ─────────────────────────────────────
@@ -469,6 +501,14 @@ namespace KFood.UI
             LabelAt(card, big, 50, Ink, TC, 0, -76, 600, 64, TextAnchor.MiddleCenter);
         }
 
+        public void Reel(WorldView world) => Show(p =>
+        {
+            ReelView.Build(p, state, world);
+            var b = Button(p, "Ok", Coral, Done, 1f);
+            At((RectTransform)b.transform, BR, -40, 60, 468, 96);
+            Fill(Label(b.Content, "손님 맞으러 가기", 34, Color.white, TextAnchor.MiddleCenter).rectTransform);
+        });
+
         public void Offline(double amount, double away) => Show(p =>
         {
             float cap = GameData.Config.F("offline_cap_hours", 4);
@@ -509,8 +549,7 @@ namespace KFood.UI
             Icon(p, "taste_" + m.Taste, BC, -130, 190, 44);
             LabelAt(p, $"{taste.Name}   €{state.MenuPrice(m):0}", 30, Ink, BC, 40, 190, 280, 44);
             LabelAt(p, m.Desc, 23, SubInk, BC, 0, 146, 580, 34, TextAnchor.MiddleCenter, true);
-            bool on = state.Board.Contains(m.Id);
-            Ok(on ? "바로 판매 시작!" : "좋아요!", TasteColor(m.Taste), null);
+            Ok(state.SoldHere(m) ? "바로 판매 시작!" : "좋아요!", TasteColor(m.Taste), null);
         });
 
         public void CityClear(CityData c) => Show(p =>

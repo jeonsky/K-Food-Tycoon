@@ -40,10 +40,14 @@ namespace KFood.View
 
         const float BgmVolume = .55f;
         AudioClip next;
+        bool begun;
+        /// <summary>시작 화면을 누른 뒤부터 배경음을 튼다.</summary>
+        public static void Begin() { if (me != null) me.begun = true; }
 
         /// <summary>도시를 옮기면 이전 곡을 줄였다가 새 곡으로 넘어간다.</summary>
         void Update()
         {
+            if (!begun) return;
             bool same = bgm.clip == next;
             bgm.volume = Mathf.MoveTowards(bgm.volume, same ? BgmVolume : 0, Time.unscaledDeltaTime * .7f);
             if (same || (bgm.clip != null && bgm.volume > 0)) return;
@@ -53,7 +57,7 @@ namespace KFood.View
 
         public static void Play(string name, float volume = .6f)
         {
-            if (me == null || me.state.Save.muted) return;
+            if (me == null || !me.begun || me.state.Save.muted) return;
             if (me.last.TryGetValue(name, out float t) && Time.unscaledTime - t < .06f) return;   // 같은 소리가 겹쳐 터지는 것 방지
             me.last[name] = Time.unscaledTime;
             var c = me.Clip(name);

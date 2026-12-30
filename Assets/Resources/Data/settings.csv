@@ -1,6 +1,8 @@
 key,value,memo
 start_euro,60,시작 자금
-start_board_slots,3,메뉴판 기본 슬롯
+start_board_slots,1,대표 메뉴 기본 칸
+feature_order_mult,2.5,대표 메뉴 주문 확률 배율
+feature_price_mult,1.2,대표 메뉴 가격 배율
 customer_interval,4.2,손님 도착 간격(초)
 max_queue,4,가게 앞 대기 인원
 food_patience,15,음식 대기 인내심(초). 넘기면 만족도 하락
@@ -18,7 +20,7 @@ viral_buzz_mult,2,바이럴 중 화제성 배율
 bus_interval,170,단체 관광버스 주기(초)
 bus_warning,15,버스 도착 예고(초)
 bus_duration,30,버스 손님 지속(초)
-offline_rate,0.35,오프라인 수익 비율
+offline_rate,0.05,오프라인 수익 비율
 offline_cap_hours,4,오프라인 수익 최대 누적 시간
 branch_rate,0.3,다른 도시 지점의 수익 비율
 regular_hearts,3,단골이 되는 하트 수

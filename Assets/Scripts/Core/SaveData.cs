@@ -40,5 +40,8 @@ namespace KFood.Core
         public int attendStreak;
         public bool muted;
         public bool endingSeen;
+        public int featurePicks;                    // 대표 메뉴를 직접 고른 횟수
+        public bool reelSeen;                       // 첫 바이럴 화면을 봤는지
+        public int timeMode, weatherMode;           // 직접 고른 시간·날씨. 0이면 낮·맑음
     }
 }

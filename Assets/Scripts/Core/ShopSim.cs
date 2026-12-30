@@ -148,7 +148,7 @@ namespace KFood.Core
             else if (BusActive) interval *= .55f;
             spawnTimer += dt;
             if (spawnTimer < interval) return;
-            if (state.Board.Count == 0 || QueueLen >= GameData.Config.I("max_queue", 4)) { spawnTimer = interval; return; }
+            if (state.Selling.Count == 0 || QueueLen >= GameData.Config.I("max_queue", 4)) { spawnTimer = interval; return; }
             spawnTimer = 0;
             Spawn();
         }
@@ -229,15 +229,15 @@ namespace KFood.Core
         MenuData PickMenu(Trait t)
         {
             float sum = 0;
-            foreach (var id in state.Board) sum += GameState.OrderWeight(GameData.MenuById[id], t);
+            foreach (var id in state.Selling) sum += state.OrderChanceWeight(GameData.MenuById[id], t);
             float r = Rand * sum;
-            foreach (var id in state.Board)
+            foreach (var id in state.Selling)
             {
                 var m = GameData.MenuById[id];
-                r -= GameState.OrderWeight(m, t);
+                r -= state.OrderChanceWeight(m, t);
                 if (r <= 0) return m;
             }
-            return GameData.MenuById[state.Board[state.Board.Count - 1]];
+            return GameData.MenuById[state.Selling[state.Selling.Count - 1]];
         }
 
         // ── 주방·서빙 ─────────────────────────────────────
@@ -313,7 +313,7 @@ namespace KFood.Core
             float roll = Rand;
             g.Grade = roll < good ? Grade.Good : roll > 1f - bad ? Grade.Bad : Grade.Normal;
 
-            double pay = state.MenuPrice(m) * (g.Grade == Grade.Good ? 1.25 : g.Grade == Grade.Bad ? .7 : 1)
+            double pay = state.MenuPrice(m) * state.FeaturePrice(m.Id) * (g.Grade == Grade.Good ? 1.25 : g.Grade == Grade.Bad ? .7 : 1)
                          * (g.Tourist ? 1.15 : 1) * (regular ? 1.3 : 1) * (1 + .1 * state.Decor) * (trend ? c.F("trend_price_mult", 1.3f) : 1);
             long euro = Math.Max(1, (long)Math.Round(pay));
             state.AddEuro(euro);
@@ -364,7 +364,7 @@ namespace KFood.Core
         {
             state.Save.viralGauge = 0;
             state.Save.viralCount++;
-            ViralLeft = GameData.Config.F("viral_duration", 25);
+            ViralLeft = GameData.Config.F("viral_duration", 25) + (state.Save.reelSeen ? 0 : 12);     // 첫 바이럴은 화면을 보는 시간만큼 더 준다
             spawnTimer = 99f;
             state.Touch();
             ViralStarted?.Invoke();

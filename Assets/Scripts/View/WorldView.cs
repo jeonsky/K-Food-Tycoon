@@ -25,6 +25,8 @@ namespace KFood.View
         public ShopLayout Layout { get; private set; }
         public Camera Cam { get; private set; }
 
+        public Atmosphere Sky { get; private set; }
+        Light sun;
         Transform cityRoot;
         readonly List<GameObject> stoves = new List<GameObject>(), tables = new List<GameObject>();
         readonly List<ParticleSystem> steam = new List<ParticleSystem>();
@@ -49,6 +51,9 @@ namespace KFood.View
             state = s; sim = sm;
             Layout = ShopLayout.Load();
             SetupRendering();
+            Sky = new GameObject("Atmosphere").AddComponent<Atmosphere>();
+            Sky.transform.SetParent(transform, false);
+            Sky.Init(state, Cam, sun);
             BuildCity();
 
             state.Upgraded += (u, lv) => SyncFacilities(true);
@@ -70,7 +75,9 @@ namespace KFood.View
             QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance = 60f;
             QualitySettings.shadowCascades = 2;
-            QualitySettings.pixelLightCount = 2;
+            QualitySettings.pixelLightCount = 6;
+            QualitySettings.globalTextureMipmapLimit = 0;       // 낮은 품질 단계에서 아이콘이 반 해상도로 뭉개지는 것을 막는다
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             QualitySettings.antiAliasing = 4;
 
             Cam = Camera.main;
@@ -88,7 +95,7 @@ namespace KFood.View
             Cam.renderingPath = RenderingPath.Forward;
 
             foreach (var l in FindObjectsByType<Light>()) l.enabled = false;
-            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun = new GameObject("Sun").AddComponent<Light>();
             sun.transform.SetParent(transform, false);
             sun.type = LightType.Directional;
             sun.color = new Color(1f, .95f, .86f);
@@ -125,7 +132,7 @@ namespace KFood.View
             string key = state.City.Key;
             Assets3D.Spawn("World/env_" + key, cityRoot);
             Assets3D.Spawn("World/shop_" + key, cityRoot);
-            Cam.backgroundColor = key == "paris" ? new Color(.66f, .80f, .93f) : new Color(.60f, .81f, .94f);
+            Sky.Apply(true);
 
             cook = CharacterView.Create("staff_tiger", cityRoot);
             cook.transform.localPosition = Layout.cook;
@@ -193,6 +200,7 @@ namespace KFood.View
             UpdateKitchen();
             UpdateServers();
             UpdateCamera();
+            UpdateReel();
         }
 
         void UpdateCamera()
@@ -424,12 +432,48 @@ namespace KFood.View
             return new[] { home, new Vector3(Layout.aisle.x + lane, 0, home.z + .9f), new Vector3(Layout.aisle.x + lane, 0, Layout.aisle.z + lane), new Vector3(x, 0, z) };
         }
 
+        // ── 첫 바이럴 화면(릴스)용 카메라 ──────────────────
+        Camera reelCam;
+        RenderTexture reelTex;
+        /// <summary>가게 안을 가까이서 도는 세로 영상을 실시간으로 그려 준다.</summary>
+        public RenderTexture StartReel()
+        {
+            StopReel();
+            reelTex = new RenderTexture(720, 1280, 24) { antiAliasing = 4 };
+            reelCam = new GameObject("ReelCam").AddComponent<Camera>();
+            reelCam.CopyFrom(Cam);
+            reelCam.targetTexture = reelTex;
+            reelCam.fieldOfView = 46;
+            reelCam.nearClipPlane = .3f;
+            reelCam.depth = Cam.depth - 1;
+            UpdateReel();
+            return reelTex;
+        }
+
+        public void StopReel()
+        {
+            if (reelCam != null) Destroy(reelCam.gameObject);
+            if (reelTex != null) { reelTex.Release(); Destroy(reelTex); }
+            reelCam = null; reelTex = null;
+        }
+
+        void UpdateReel()
+        {
+            if (reelCam == null) return;
+            // 요리하는 사장님 → 음식 → 손님들을 천천히 훑는다
+            float a = Mathf.Sin(Time.unscaledTime * .55f);
+            Vector3 focus = Vector3.Lerp(Layout.stoves[0], Layout.tables[0], .32f) + new Vector3(-a * .7f, 1.15f, 0);
+            reelCam.transform.position = focus + new Vector3(-1.2f - a * 1.5f, 1.55f, 5.0f);
+            reelCam.transform.rotation = Quaternion.LookRotation(focus - reelCam.transform.position);
+            reelCam.backgroundColor = Cam.backgroundColor;
+        }
+
         // ── UI가 쓰는 좌표 ─────────────────────────────────
         public bool HeadPoint(Guest g, out Vector3 screen)
         {
             screen = default;
             if (!actors.TryGetValue(g, out var a)) return false;
-            screen = Cam.WorldToScreenPoint(a.View.transform.position + Vector3.up * 1.95f);
+            screen = Cam.WorldToScreenPoint(a.View.transform.position + Vector3.up * 1.72f);
             return screen.z > 0;
         }
 

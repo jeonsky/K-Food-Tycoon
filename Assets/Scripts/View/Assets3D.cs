@@ -7,12 +7,12 @@ namespace KFood.View
     /// <summary>Resources에서 모델·스프라이트를 읽어 캐시한다. 모든 모델은 같은 로우폴리 머티리얼을 쓴다.</summary>
     public static class Assets3D
     {
-        static Material mat;
+        static Material mat, world;
         static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
         static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetCache() { mat = null; models.Clear(); icons.Clear(); }
+        static void ResetCache() { mat = world = soft = null; models.Clear(); icons.Clear(); }
 
         public static Material Mat
         {
@@ -28,6 +28,27 @@ namespace KFood.View
             }
         }
 
+        /// <summary>거리와 가게용. 비에 젖고 눈이 쌓인다.</summary>
+        static Material WorldMat
+        {
+            get
+            {
+                if (world == null) { world = new Material(Mat) { name = "LowPolyWorld" }; world.SetFloat("_World", 1); }
+                return world;
+            }
+        }
+
+        static Material soft;
+        /// <summary>캐릭터용. 그늘을 부드럽게 풀고 가장자리에 빛을 둘러 말랑해 보이게 한다.</summary>
+        static Material SoftMat
+        {
+            get
+            {
+                if (soft == null) { soft = new Material(Mat) { name = "VinylToy" }; soft.SetFloat("_Wrap", .85f); soft.SetFloat("_Rim", .35f); soft.SetFloat("_Gloss", 1f); }
+                return soft;
+            }
+        }
+
         public static GameObject Spawn(string path, Transform parent)
         {
             if (!models.TryGetValue(path, out var src))
@@ -39,9 +60,10 @@ namespace KFood.View
             var go = src != null ? UnityEngine.Object.Instantiate(src, parent) : new GameObject(path);
             if (src == null) go.transform.SetParent(parent, false);
             go.name = path;
+            var use = path.StartsWith("Characters/") ? SoftMat : path.StartsWith("World/env") || path.StartsWith("World/shop") || path.StartsWith("World/decor") ? WorldMat : Mat;
             foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
-                r.sharedMaterial = Mat;
+                r.sharedMaterial = use;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 r.receiveShadows = true;
             }
