@@ -57,8 +57,8 @@ namespace KFood.UI
             At(face.rectTransform, BL, 18, 82, 58, 58);
             Icon(face.transform, "face_staff_tiger", C, 0, 0, 52);
             LabelAt(screen.transform, "tiger_hansik", 25, Color.white, BL, 88, 104, 240, 34);
-            LabelAt(screen.transform, $"{state.City.Name} 골목의 찐 한식당", 20, new Color(1, 1, 1, .85f), BL, 88, 78, 260, 28, TextAnchor.MiddleLeft, true);
-            LabelAt(screen.transform, "#한식투어 #숨은맛집 #호랑이사장님", 21, new Color(.75f, .88f, 1f), BL, 20, 38, 420, 32, TextAnchor.MiddleLeft, true);
+            LabelAt(screen.transform, $"호랭이 부뚜막 {state.City.Name}점", 20, new Color(1, 1, 1, .85f), BL, 88, 78, 260, 28, TextAnchor.MiddleLeft, true);
+            LabelAt(screen.transform, "#호랭이부뚜막 #숨은맛집 #호랑이사장님", 21, new Color(.75f, .88f, 1f), BL, 20, 38, 420, 32, TextAnchor.MiddleLeft, true);
             v.views = LabelAt(screen.transform, "", 20, new Color(1, 1, 1, .85f), BL, 20, 10, 420, 28, TextAnchor.MiddleLeft, true);
 
             // 오른쪽 버튼 줄

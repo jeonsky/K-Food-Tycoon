@@ -43,7 +43,7 @@ namespace KFood.UI
             Icon(card.transform, "face_cust_con_local_1", TC, 172, 128, 210);
             Icon(card.transform, "face_cust_adv_local_2", TC, 334, 100, 190);
             LabelAt(card.transform, "K-Food Tycoon", 108, Ink, TC, 0, -122, 840, 130, TextAnchor.MiddleCenter);
-            LabelAt(card.transform, "호랑이 사장님의 세계 정복 한식당", 34, Coral, TC, 0, -262, 800, 50, TextAnchor.MiddleCenter);
+            LabelAt(card.transform, "호랭이 부뚜막, 세계로 가다", 34, Coral, TC, 0, -262, 800, 50, TextAnchor.MiddleCenter);
 
             var p = Box(go.transform, "Prompt", Coral, Pill, 1.1f);
             p.raycastTarget = false;

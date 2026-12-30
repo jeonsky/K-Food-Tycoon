@@ -9,7 +9,7 @@ namespace KFood.EditorTools
     /// <summary>메뉴 한 번으로 빌드하고, itch.io에 바로 올릴 수 있는 zip까지 만든다.</summary>
     public static class KFoodBuild
     {
-        const string Version = "0.2.0";
+        const string Version = "0.2.1";
         const string Scene = "Assets/Scenes/SampleScene.unity";
 
         [MenuItem("K-Food/빌드/웹 (itch.io용)", priority = 100)]

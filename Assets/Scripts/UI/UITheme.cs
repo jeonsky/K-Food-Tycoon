@@ -21,9 +21,9 @@ namespace KFood.UI
 
         static Font title, body;
         /// <summary>제목·숫자·버튼용 둥근 글꼴</summary>
-        public static Font Title => title != null ? title : title = LoadFont("Jua");
+        public static Font Title => title != null ? title : title = LoadFont("YeonSung");
         /// <summary>설명·리뷰 본문용 글꼴</summary>
-        public static Font Body => body != null ? body : body = LoadFont("NanumGothicBold");
+        public static Font Body => body != null ? body : body = LoadFont("Pretendard-Bold");
 
         static Font LoadFont(string name)
         {
@@ -133,11 +133,16 @@ namespace KFood.UI
             img.enabled = img.sprite != null;
         }
 
+        /// <summary>붓글씨체는 같은 크기여도 작아 보여서 조금 키운다.</summary>
+        public static int TitleSize(int size) => Mathf.RoundToInt(size * 1.12f);
+
         public static Text Label(Transform parent, string text, int size, Color c, TextAnchor a = TextAnchor.MiddleLeft, bool bodyFont = false)
         {
             var t = Node(parent, "Text").gameObject.AddComponent<Text>();
-            t.font = bodyFont ? Body : Title;
-            t.fontSize = size;
+            // 붓글씨체는 작아지면 읽기 어려워서, 24 미만은 본문 글꼴로 바꾼다
+            bool brush = !bodyFont && size >= 24;
+            t.font = brush ? Title : Body;
+            t.fontSize = brush ? TitleSize(size) : bodyFont ? size : size - 1;
             t.color = c;
             t.alignment = a;
             t.text = text;

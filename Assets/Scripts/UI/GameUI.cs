@@ -86,7 +86,7 @@ namespace KFood.UI
                 panels.Close();
                 popups.Reel(world);
             };
-            sim.BusAnnounced += () => Notice($"곧 {TraitName(sim.BusTrait)} 단체 관광버스 도착! {LoveTaste(sim.BusTrait)} 맛을 준비해요", 8f);
+            sim.BusAnnounced += () => Notice($"곧 {TraitName(sim.BusTrait)} 단체 버스가 와요! {LoveTaste(sim.BusTrait)} 메뉴를 준비해요", 8f);
             sim.BusArrived += () => { Notice($"{TraitName(sim.BusTrait)} 단체 손님 도착!", 4f); Sfx.Play("bus"); };
             state.MenuUnlocked += m => { popups.NewMenu(m); Sfx.Play("fanfare"); };
             state.MenuLevelUp += (m, lv) => { Notice($"{m.Name} Lv.{lv} 달성! 가격과 호평률이 올라요", 3.5f); Sfx.Play("levelup"); };
@@ -138,13 +138,16 @@ namespace KFood.UI
             buzzText = LabelAt(city.transform, "", 23, SubInk, TR, -24, -18, 250, 44, TextAnchor.MiddleRight);
             LabelAt(city.transform, "화제성", 22, SubInk, TL, 72, -64, 120, 26);
 
-            // 오늘의 유행 맛: 무엇이 좋은지 바로 읽히게 효과를 같이 적는다
-            var trend = Button(root, "Trend", Paper, () => Notice($"오늘은 {state.Trend.Name} 메뉴가 유행! 대표 메뉴로 올리면 더 많이 벌어요", 4f));
+            // 오늘의 유행 맛: '무슨 맛'과 '몇 배'만 보이게 하고, 나머지는 눌렀을 때 알려 준다
+            var trend = Button(root, "Trend", Paper, () => Notice($"오늘은 {state.Trend.Name} 메뉴가 비싸게 팔리고, 화제성도 {GameData.Config.F("trend_buzz_mult", 1.5f):0.#}배!", 4f));
             At((RectTransform)trend.transform, TL, 484, -24, 376, 91);
-            trendIcon = Icon(trend.Content, "taste_spicy", CL, 14, 0, 60);
-            LabelAt(trend.Content, "오늘의 유행", 21, SubInk, TL, 86, -9, 120, 32);
-            trendText = LabelAt(trend.Content, "", 30, Ink, TL, 204, -7, 160, 36);
-            LabelAt(trend.Content, $"가격 {GameData.Config.F("trend_price_mult", 1.3f):0.#}배, 화제성 {GameData.Config.F("trend_buzz_mult", 1.5f):0.#}배", 22, Coral, TL, 86, -43, 284, 32);
+            trendIcon = Icon(trend.Content, "taste_spicy", CL, 14, 0, 66);
+            LabelAt(trend.Content, "오늘의 유행", 21, SubInk, TL, 94, -8, 140, 28);
+            trendText = LabelAt(trend.Content, "", 38, Ink, TL, 93, -33, 150, 48);
+            var up = Box(trend.Content, "Up", Coral, null, 1.4f);
+            At(up.rectTransform, CR, -14, 0, 122, 64);
+            LabelAt(up.transform, "판매가", 18, new Color(1, 1, 1, .92f), TC, 0, -4, 116, 24, TextAnchor.MiddleCenter, true);
+            LabelAt(up.transform, $"{GameData.Config.F("trend_price_mult", 1.3f):0.#}배", 32, Color.white, TC, 0, -24, 116, 38, TextAnchor.MiddleCenter);
 
             // 목표
             var goal = Card(root, "Goal", Paper);
@@ -188,8 +191,8 @@ namespace KFood.UI
             // 안내 문구
             var n = Box(root, "Notice", new Color(Ink.r, Ink.g, Ink.b, .9f), Pill, 1.9f);
             noticeRt = n.rectTransform;
-            At(noticeRt, TC, 150, -100, 760, 62);
-            noticeText = Label(n.transform, "", 27, Color.white, TextAnchor.MiddleCenter);
+            At(noticeRt, BC, 0, 164, 760, 62);          // 위쪽은 카드와 간판이 모여 있어, 하단 메뉴 바로 위 빈 곳에 띄운다
+            noticeText = Label(n.transform, "", 27, Color.white, TextAnchor.MiddleCenter, true);
             Fill(noticeText.rectTransform, 20, 0, 20, 0);
             noticeGroup = n.gameObject.AddComponent<CanvasGroup>();
             noticeGroup.alpha = 0;
@@ -218,7 +221,12 @@ namespace KFood.UI
 
             // 오른쪽 아래: 화력
             fireBtn = Button(root, "Fire", Coral, null, 1f);
-            At((RectTransform)fireBtn.transform, BR, -28, 24, 230, 140);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            const float fireY = 92;                    // itch.io 전체 화면 버튼이 오른쪽 아래 구석을 가린다
+#else
+            const float fireY = 24;
+#endif
+            At((RectTransform)fireBtn.transform, BR, -28, fireY, 230, 140);
             fireBtn.FireOnDown = true;
             fireBtn.OnClick = Tap;
             Icon(fireBtn.Content, "fire", CL, 10, 0, 92);
@@ -343,7 +351,7 @@ namespace KFood.UI
                 p.G = p.T.gameObject.AddComponent<CanvasGroup>();
                 pops.Add(p);
             }
-            p.T.text = text; p.T.fontSize = size; p.T.color = c;
+            p.T.text = text; p.T.fontSize = TitleSize(size); p.T.color = c;
             p.Born = Time.unscaledTime;
             p.Pos = ToCanvas(screen) + new Vector2(UnityEngine.Random.Range(-14f, 14f), 0);
             p.Rt.gameObject.SetActive(true);
@@ -408,8 +416,8 @@ namespace KFood.UI
             }
             noticeGroup.alpha = Mathf.MoveTowards(noticeGroup.alpha, Time.unscaledTime < noticeUntil ? 1 : 0, udt * 5);
             // 안내 문구가 패널 밑으로 들어가지 않게 함께 옮긴다
-            float nx = panels.IsOpen ? -260 : 150;
-            noticeRt.anchoredPosition = Vector2.Lerp(noticeRt.anchoredPosition, new Vector2(nx, -100), 1 - Mathf.Exp(-10 * udt));
+            float nx = panels.IsOpen ? -260 : 0;
+            noticeRt.anchoredPosition = Vector2.Lerp(noticeRt.anchoredPosition, new Vector2(nx, 164), 1 - Mathf.Exp(-10 * udt));
             panels.Tick();
             if (begun) popups.Tick();
         }

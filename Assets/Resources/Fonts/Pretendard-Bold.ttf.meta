@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: da7d108eaa5454ede91ee3d84d4ea21c
+guid: 2fefbba24dd54325b0a35c5c5e139826
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,10 +9,8 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Jua
-  - NanumGothic
-  fallbackFontReferences:
-  - {fileID: 12800000, guid: 42d5af60d69994a95838529e54cce4a1, type: 3}
+  - Pretendard
+  fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1
